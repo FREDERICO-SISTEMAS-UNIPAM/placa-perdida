@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="72" viewBox="0 0 220 72" role="img" aria-label="Patos Moto Peças">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="64" height="64" rx="16" fill="url(#bgGrad)"/>
+  <g fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22" cy="46" r="9"/>
+    <circle cx="48" cy="46" r="9"/>
+    <path d="M22 46 L31 31 L43 31 L48 46"/>
+    <path d="M35 23 L43 23 L45 31"/>
+    <path d="M26 37 L38 37"/>
+  </g>
+  <text x="78" y="34" font-family="Outfit, Inter, Arial, sans-serif" font-size="22" font-weight="900" fill="#ffffff" letter-spacing="0.5">PATOS</text>
+  <text x="78" y="55" font-family="Outfit, Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#fbbf24" letter-spacing="1.4">MOTO PEÇAS</text>
+</svg>

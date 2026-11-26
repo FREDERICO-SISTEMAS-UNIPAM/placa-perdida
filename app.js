@@ -6,13 +6,22 @@
 class PlacaApp {
   constructor() {
     this.currentPlateInView = null;
+    this.adsCatalog = null;
+    this.displayedAds = [];
+    this.currentSponsorIndex = 0;
+    this.isPreviewMode = false;
+    this.previewNotFoundNotified = false;
+    this.rotationTimer = null;
+    this.rotationPaused = false;
+    this.sponsorObserver = null;
+    this.sponsorHoverBound = false;
     this.init();
   }
 
   init() {
     this.setupPlateInputWatchers();
     this.setupPhoneMasks();
-    this.renderAds();
+    this.initAds();
     
     // Verifica parâmetros de URL
     const urlParams = new URLSearchParams(window.location.search);
@@ -560,69 +569,680 @@ class PlacaApp {
   }
 
   contactAdminForAds() {
-    const cfg = window.ADS_CONFIG || {};
-    const adminTel = cfg.adminWhatsApp || '5534999999999';
-    const msg = 'Olá! Acessei o site Placa Perdida e tenho interesse em anunciar minha empresa no espaço publicitário.';
+    const cfg = this.adsCatalog || window.ADS_CONFIG || {};
+    const adminTel = this.cleanPhoneDigits(cfg.adminWhatsApp || '5534999999999');
+    const msg = 'Olá! Acessei o site Achou Placa e tenho interesse em anunciar minha empresa no espaço publicitário.';
     window.open(`https://wa.me/${adminTel}?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
-  // Renderiza Banners Patrocinados
+  // ==========================================================================
+  // Sistema Dinâmico de Anunciantes (data/anunciantes.json + Rodízio + ?preview=)
+  // ==========================================================================
+  hasValue(val) {
+    return val !== null && val !== undefined && String(val).trim() !== '';
+  }
+
+  cleanPhoneDigits(raw) {
+    if (!this.hasValue(raw)) return '';
+    let digits = String(raw).replace(/\D/g, '');
+    if ((digits.length === 10 || digits.length === 11) && !digits.startsWith('55')) {
+      digits = `55${digits}`;
+    }
+    return digits;
+  }
+
+  sanitizeUrl(url) {
+    if (!this.hasValue(url)) return '';
+    const trimmed = String(url).trim();
+    if (/^(https?:\/\/|tel:|mailto:)/i.test(trimmed)) return trimmed;
+    if (/^[a-zA-Z0-9._\-/]+$/.test(trimmed) && !trimmed.includes('..')) return trimmed;
+    return '';
+  }
+
+  buildWhatsAppUrl(whatsapp, mensagem) {
+    const digits = this.cleanPhoneDigits(whatsapp);
+    if (!digits) return '';
+    if (this.hasValue(mensagem)) {
+      return `https://wa.me/${digits}?text=${encodeURIComponent(String(mensagem).trim())}`;
+    }
+    return `https://wa.me/${digits}`;
+  }
+
+  buildInstagramInfo(instagram) {
+    if (!this.hasValue(instagram)) return null;
+    const raw = String(instagram).trim();
+    if (/^https?:\/\//i.test(raw)) {
+      const safe = this.sanitizeUrl(raw);
+      if (!safe) return null;
+      const match = safe.match(/instagram\.com\/([^/?#]+)/i);
+      const label = match ? `@${match[1]}` : 'Instagram';
+      return { url: safe, label };
+    }
+    const handle = raw.replace(/^@+/, '').replace(/\/+$/, '').trim();
+    if (!handle) return null;
+    return {
+      url: `https://instagram.com/${encodeURIComponent(handle)}`,
+      label: `@${handle}`
+    };
+  }
+
+  normalizeAdRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const str = (v) => (this.hasValue(v) ? String(v).trim() : '');
+    const servicos = Array.isArray(raw.servicos)
+      ? raw.servicos.map(s => str(s)).filter(Boolean)
+      : [];
+
+    return {
+      slug: str(raw.slug || raw.id),
+      ativo: Boolean(raw.ativo),
+      nome: str(raw.nome || raw.titulo),
+      categoria: str(raw.categoria),
+      slogan: str(raw.slogan || raw.descricao),
+      logoUrl: this.sanitizeUrl(raw.logoUrl),
+      endereco: str(raw.endereco),
+      googleMapsUrl: this.sanitizeUrl(raw.googleMapsUrl || raw.rotaUrl),
+      horarioFuncionamento: str(raw.horarioFuncionamento),
+      whatsapp: this.cleanPhoneDigits(raw.whatsapp || raw.linkWhatsApp),
+      mensagemWhatsapp: str(raw.mensagemWhatsapp || raw.mensagemPadrao),
+      instagram: str(raw.instagram),
+      ctaTexto: str(raw.ctaTexto || raw.ctaText),
+      validadeContrato: str(raw.validadeContrato),
+      tema: str(raw.tema || 'padrao').toLowerCase(),
+      icone: str(raw.icone),
+      tag: str(raw.tag),
+      telefoneFixo: str(raw.telefoneFixo),
+      telefoneFixoTexto: str(raw.telefoneFixoTexto),
+      avaliacao: str(raw.avaliacao),
+      servicos
+    };
+  }
+
+  normalizeCatalog(rawCatalog) {
+    if (!rawCatalog || typeof rawCatalog !== 'object') return null;
+    const rawList = Array.isArray(rawCatalog.anunciantes)
+      ? rawCatalog.anunciantes
+      : Array.isArray(rawCatalog.banners)
+        ? rawCatalog.banners.map(b => ({ ...b, ativo: b.ativo !== false }))
+        : [];
+
+    return {
+      siteUrl: this.hasValue(rawCatalog.siteUrl) ? String(rawCatalog.siteUrl).trim() : 'https://achouplaca.com.br',
+      adminWhatsApp: this.hasValue(rawCatalog.adminWhatsApp) ? String(rawCatalog.adminWhatsApp).trim() : '5534999999999',
+      adminName: this.hasValue(rawCatalog.adminName) ? String(rawCatalog.adminName).trim() : 'Equipe Comercial Achou Placa',
+      rodizioSegundos: Number(rawCatalog.rodizioSegundos) > 0 ? Number(rawCatalog.rodizioSegundos) : 8,
+      anunciantes: rawList.map(item => this.normalizeAdRecord(item)).filter(ad => ad && ad.nome)
+    };
+  }
+
+  initAds() {
+    const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+
+    // 1) Preload síncrono imediato via ads-config.js (evita flash e funciona offline/file://)
+    const preloaded = this.normalizeCatalog(window.ADS_CONFIG);
+    if (preloaded) {
+      this.applyAdsCatalog(preloaded, isHttp);
+    }
+
+    // 2) Em HTTP/HTTPS (Cloudflare Pages / servidor local), busca sempre data/anunciantes.json atualizado
+    if (isHttp) {
+      fetch('data/anunciantes.json', { cache: 'no-store' })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          const fresh = this.normalizeCatalog(data);
+          if (!fresh) {
+            this.flushPendingPreviewNotice();
+            return;
+          }
+          const prevSig = this.adsCatalog ? JSON.stringify(this.adsCatalog) : '';
+          const nextSig = JSON.stringify(fresh);
+          if (nextSig !== prevSig) {
+            this.applyAdsCatalog(fresh, false);
+          } else {
+            this.flushPendingPreviewNotice();
+          }
+        })
+        .catch(() => {
+          // Mantém o preload do ads-config.js silenciosamente em caso de indisponibilidade
+          this.flushPendingPreviewNotice();
+        });
+    }
+  }
+
+  flushPendingPreviewNotice() {
+    if (this.pendingUnknownPreviewSlug && !this.previewNotFoundNotified) {
+      this.previewNotFoundNotified = true;
+      const safeSlug = this.escapeHtml(this.pendingUnknownPreviewSlug);
+      this.pendingUnknownPreviewSlug = null;
+      this.showToast(`Anunciante "${safeSlug}" não encontrado para demonstração. Exibindo anunciante ativo.`, 'info');
+    }
+  }
+
+  applyAdsCatalog(catalog, deferUnknownPreviewToast = false) {
+    this.adsCatalog = catalog;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const previewParam = (urlParams.get('preview') || '').trim().toLowerCase();
+
+    if (previewParam) {
+      const encontrado = catalog.anunciantes.find(ad => ad.slug.toLowerCase() === previewParam);
+      if (encontrado) {
+        this.isPreviewMode = true;
+        this.pendingUnknownPreviewSlug = null;
+        this.displayedAds = [encontrado];
+      } else {
+        this.isPreviewMode = false;
+        this.displayedAds = catalog.anunciantes.filter(ad => ad.ativo);
+        this.pendingUnknownPreviewSlug = previewParam;
+        if (!deferUnknownPreviewToast) {
+          this.flushPendingPreviewNotice();
+        }
+      }
+    } else {
+      this.isPreviewMode = false;
+      this.pendingUnknownPreviewSlug = null;
+      this.displayedAds = catalog.anunciantes.filter(ad => ad.ativo);
+    }
+
+    this.currentSponsorIndex = 0;
+    this.renderSponsorHero();
+    this.renderSponsorSticky();
+    this.renderAds();
+    this.setupSponsorStickyObserver();
+    this.setupSponsorRotation();
+  }
+
+  getThemeClass(ad) {
+    if (!ad) return 'theme-default';
+    if (ad.tema === 'enigma') return 'theme-enigma';
+    if (ad.tema === 'moto') return 'theme-moto';
+    return 'theme-default';
+  }
+
+  renderDemoBadgeHtml() {
+    if (!this.isPreviewMode) return '';
+    return `<span class="demo-mode-badge" title="Prévia personalizada via parâmetro ?preview="><span class="demo-mode-dot"></span>Modo Demonstração</span>`;
+  }
+
+  renderSponsorHero(animate = false) {
+    const hero = document.getElementById('sponsorHero');
+    if (!hero) return;
+
+    if (!this.displayedAds.length) {
+      hero.hidden = true;
+      hero.innerHTML = '';
+      hero.className = 'sponsor-hero';
+      return;
+    }
+
+    const total = this.displayedAds.length;
+    const idx = ((this.currentSponsorIndex % total) + total) % total;
+    const ad = this.displayedAds[idx];
+    const themeClass = this.getThemeClass(ad);
+
+    const waUrl = this.buildWhatsAppUrl(ad.whatsapp, ad.mensagemWhatsapp);
+    const igInfo = this.buildInstagramInfo(ad.instagram);
+    const telHref = this.hasValue(ad.telefoneFixo) ? this.sanitizeUrl(`tel:${ad.telefoneFixo}`) : '';
+    const mapsUrl = ad.googleMapsUrl;
+
+    // Kicker + categoria + tag Modo Demonstração
+    const kickerParts = ['Oferecimento oficial'];
+    if (this.hasValue(ad.categoria)) {
+      kickerParts.push(this.escapeHtml(ad.categoria));
+    }
+
+    // Bloco de marca (logo opcional + nome / tipografia especial Enigma)
+    let brandHtml = '';
+    if (themeClass === 'theme-enigma' && !this.hasValue(ad.logoUrl)) {
+      const palavras = ad.nome.split(/\s+/);
+      const linha1 = palavras.length > 1 ? palavras[0].toUpperCase() : ad.nome.toUpperCase();
+      const linha2 = palavras.length > 1 ? palavras.slice(1).join(' ') : '';
+      const badgeHtml = this.hasValue(ad.tag)
+        ? `<span class="sponsor-badge">${this.escapeHtml(ad.tag.replace(/\s*horas/i, ''))}${/horas/i.test(ad.tag) ? '<small>HORAS</small>' : ''}</span>`
+        : '';
+
+      brandHtml = `
+        <div class="sponsor-brand-row">
+          <div class="sponsor-brand">
+            <span class="sb-line1">${this.escapeHtml(linha1)}</span>
+            ${linha2 ? `<span class="sb-line2">${this.escapeHtml(linha2)}</span>` : ''}
+          </div>
+          ${badgeHtml}
+        </div>`;
+    } else {
+      const logoHtml = this.hasValue(ad.logoUrl)
+        ? `<div class="sponsor-logo-wrap"><img class="sponsor-logo" src="${this.escapeHtml(ad.logoUrl)}" alt="${this.escapeHtml(ad.nome)}" loading="eager" onerror="this.parentElement.remove()"></div>`
+        : '';
+      const iconHtml = !this.hasValue(ad.logoUrl) && this.hasValue(ad.icone)
+        ? `<span aria-hidden="true">${this.escapeHtml(ad.icone)}</span>`
+        : '';
+      const tagHtml = this.hasValue(ad.tag)
+        ? `<span class="sponsor-tag-pill">${this.escapeHtml(ad.tag)}</span>`
+        : '';
+
+      brandHtml = `
+        <div class="sponsor-brand-row">
+          ${logoHtml}
+          <div class="sponsor-brand centered">
+            <span class="sponsor-brand-title">${iconHtml}<span>${this.escapeHtml(ad.nome)}</span></span>
+          </div>
+          ${tagHtml}
+        </div>`;
+    }
+
+    // Avaliação (opcional)
+    const ratingHtml = this.hasValue(ad.avaliacao)
+      ? `<p class="sponsor-rating">${this.escapeHtml(ad.avaliacao)}</p>`
+      : '';
+
+    // Slogan (opcional)
+    const sloganHtml = this.hasValue(ad.slogan)
+      ? `<p class="sponsor-text">${this.escapeHtml(ad.slogan)}</p>`
+      : '';
+
+    // Serviços em chips (opcional)
+    const servicesHtml = ad.servicos && ad.servicos.length
+      ? `<div class="sponsor-services">${ad.servicos.map(s => `<span class="sponsor-service-chip">✓ ${this.escapeHtml(s)}</span>`).join('')}</div>`
+      : '';
+
+    // Botões de ação (renderiza apenas os que tiverem dado preenchido)
+    const actionBtns = [];
+    if (waUrl) {
+      const ctaLabel = this.hasValue(ad.ctaTexto) ? ad.ctaTexto : 'Chamar no WhatsApp';
+      actionBtns.push(
+        `<a class="sponsor-btn sponsor-btn-wa" id="sponsorWhatsBtn" target="_blank" rel="noopener" href="${this.escapeHtml(waUrl)}">💬 ${this.escapeHtml(ctaLabel)}</a>`
+      );
+    }
+    if (telHref) {
+      actionBtns.push(
+        `<a class="sponsor-btn sponsor-btn-call" id="sponsorCallBtn" href="${this.escapeHtml(telHref)}">📞 Ligar</a>`
+      );
+    }
+    if (mapsUrl) {
+      actionBtns.push(
+        `<a class="sponsor-btn sponsor-btn-map" id="sponsorMapBtn" target="_blank" rel="noopener" href="${this.escapeHtml(mapsUrl)}">📍 Rota</a>`
+      );
+    }
+    if (igInfo) {
+      actionBtns.push(
+        `<a class="sponsor-btn sponsor-btn-ig" id="sponsorIgBtn" target="_blank" rel="noopener" href="${this.escapeHtml(igInfo.url)}">📸 ${this.escapeHtml(igInfo.label)}</a>`
+      );
+    }
+    const actionsHtml = actionBtns.length
+      ? `<div class="sponsor-actions">${actionBtns.join('')}</div>`
+      : '';
+
+    // Horário + Endereço (renderiza somente se pelo menos um existir)
+    const metaItems = [];
+    if (this.hasValue(ad.horarioFuncionamento)) {
+      metaItems.push(`<span class="sponsor-meta-item">🕒 ${this.escapeHtml(ad.horarioFuncionamento)}</span>`);
+    }
+    if (this.hasValue(ad.endereco)) {
+      metaItems.push(`<span class="sponsor-meta-item">📍 ${this.escapeHtml(ad.endereco)}</span>`);
+    }
+    const metaHtml = metaItems.length
+      ? `<div class="sponsor-meta">${metaItems.join('')}</div>`
+      : '';
+
+    // Controles de rodízio (somente quando >= 2 anunciantes ativos)
+    let rotationHtml = '';
+    if (total > 1) {
+      const dots = this.displayedAds.map((item, i) => `
+        <button type="button" class="sponsor-rot-dot ${i === idx ? 'active' : ''}"
+          aria-label="Ver anunciante ${this.escapeHtml(item.nome)}"
+          onclick="window.app.goToSponsor(${i})"></button>
+      `).join('');
+
+      rotationHtml = `
+        <div class="sponsor-rotation" aria-label="Rodízio de anunciantes">
+          <button type="button" class="sponsor-rot-arrow" aria-label="Anunciante anterior" onclick="window.app.stepSponsor(-1)">‹</button>
+          <div class="sponsor-rot-dots">${dots}</div>
+          <button type="button" class="sponsor-rot-arrow" aria-label="Próximo anunciante" onclick="window.app.stepSponsor(1)">›</button>
+          <span class="sponsor-rot-count">${idx + 1}/${total}</span>
+        </div>`;
+    }
+
+    const html = `
+      <div class="sponsor-hero-inner ${animate ? 'is-switching' : ''}" data-sponsor-slug="${this.escapeHtml(ad.slug)}">
+        <div class="sponsor-top-bar">
+          <span class="sponsor-kicker">${kickerParts.join(' · ')}</span>
+          ${this.renderDemoBadgeHtml()}
+        </div>
+        ${brandHtml}
+        ${ratingHtml}
+        ${sloganHtml}
+        ${servicesHtml}
+        ${actionsHtml}
+        ${metaHtml}
+        ${rotationHtml}
+      </div>`;
+
+    hero.className = `sponsor-hero ${themeClass}`;
+    hero.hidden = false;
+    hero.innerHTML = html;
+
+    if (animate) {
+      requestAnimationFrame(() => {
+        const inner = hero.querySelector('.sponsor-hero-inner');
+        if (inner) inner.classList.remove('is-switching');
+      });
+    }
+
+    // Pausa o rodízio ao passar o mouse / tocar no banner para evitar troca acidental
+    if (!this.sponsorHoverBound) {
+      this.sponsorHoverBound = true;
+      hero.addEventListener('mouseenter', () => { this.rotationPaused = true; });
+      hero.addEventListener('mouseleave', () => { this.rotationPaused = false; });
+      hero.addEventListener('touchstart', () => { this.rotationPaused = true; }, { passive: true });
+      hero.addEventListener('touchend', () => { this.rotationPaused = false; }, { passive: true });
+    }
+  }
+
+  renderSponsorSticky() {
+    const bar = document.getElementById('sponsorSticky');
+    if (!bar) return;
+
+    if (!this.displayedAds.length) {
+      bar.hidden = true;
+      bar.classList.remove('visible');
+      document.body.classList.remove('has-sponsor-sticky');
+      return;
+    }
+
+    const total = this.displayedAds.length;
+    const idx = ((this.currentSponsorIndex % total) + total) % total;
+    const ad = this.displayedAds[idx];
+    const themeClass = this.getThemeClass(ad);
+
+    const waUrl = this.buildWhatsAppUrl(ad.whatsapp, ad.mensagemWhatsapp);
+    const igInfo = this.buildInstagramInfo(ad.instagram);
+    const primaryHref = waUrl || ad.googleMapsUrl || (igInfo ? igInfo.url : '') || '#adsSection';
+    const isExternal = /^https?:\/\//i.test(primaryHref);
+
+    bar.href = primaryHref;
+    if (isExternal) {
+      bar.target = '_blank';
+      bar.rel = 'noopener';
+    } else {
+      bar.removeAttribute('target');
+      bar.removeAttribute('rel');
+    }
+
+    const logoHtml = this.hasValue(ad.logoUrl)
+      ? `<img class="ss-logo" src="${this.escapeHtml(ad.logoUrl)}" alt="" onerror="this.remove()">`
+      : '';
+
+    let brandLabel = '';
+    if (themeClass === 'theme-enigma') {
+      const palavras = ad.nome.split(/\s+/);
+      const p1 = palavras[0] ? palavras[0].toUpperCase() : ad.nome;
+      const p2 = palavras.slice(1).join(' ');
+      brandLabel = `<b>${this.escapeHtml(p1)}</b>${p2 ? ` <i>${this.escapeHtml(p2)}</i>` : ''}`;
+    } else {
+      const iconPrefix = !this.hasValue(ad.logoUrl) && this.hasValue(ad.icone) ? `${this.escapeHtml(ad.icone)} ` : '';
+      brandLabel = `${iconPrefix}<b>${this.escapeHtml(ad.nome)}</b>`;
+    }
+
+    const subText = this.hasValue(ad.categoria)
+      ? `<span class="ss-sub">· ${this.escapeHtml(ad.categoria)}</span>`
+      : '';
+
+    const demoPill = this.isPreviewMode ? `<span class="ss-demo-pill">DEMO</span>` : '';
+
+    let ctaLabel = '💬 Chamar';
+    if (waUrl) {
+      ctaLabel = this.hasValue(ad.ctaTexto) && ad.ctaTexto.length <= 20
+        ? `💬 ${ad.ctaTexto}`
+        : '💬 WhatsApp';
+    } else if (ad.googleMapsUrl) {
+      ctaLabel = '📍 Ver Rota';
+    } else if (igInfo) {
+      ctaLabel = '📸 Instagram';
+    } else {
+      ctaLabel = 'Ver Detalhes';
+    }
+
+    const wasVisible = bar.classList.contains('visible');
+    bar.className = `sponsor-sticky ${themeClass}${wasVisible ? ' visible' : ''}`;
+    bar.hidden = false;
+    bar.innerHTML = `
+      <span class="ss-left">
+        ${logoHtml}
+        <span class="ss-brand">${brandLabel}${subText}</span>
+        ${demoPill}
+      </span>
+      <span class="ss-cta">${this.escapeHtml(ctaLabel)}</span>
+    `;
+    document.body.classList.add('has-sponsor-sticky');
+  }
+
+  setupSponsorStickyObserver() {
+    if (this.sponsorObserver) {
+      this.sponsorObserver.disconnect();
+      this.sponsorObserver = null;
+    }
+
+    const hero = document.getElementById('sponsorHero');
+    const bar = document.getElementById('sponsorSticky');
+    if (!hero || !bar || !this.displayedAds.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+      bar.classList.add('visible');
+      return;
+    }
+
+    this.sponsorObserver = new IntersectionObserver(([entry]) => {
+      bar.classList.toggle('visible', !entry.isIntersecting);
+    });
+    this.sponsorObserver.observe(hero);
+  }
+
+  setupSponsorRotation() {
+    if (this.rotationTimer) {
+      clearInterval(this.rotationTimer);
+      this.rotationTimer = null;
+    }
+
+    if (this.displayedAds.length <= 1) return;
+
+    const intervalMs = ((this.adsCatalog && this.adsCatalog.rodizioSegundos) || 8) * 1000;
+    this.rotationTimer = setInterval(() => {
+      if (this.rotationPaused || document.hidden) return;
+      this.stepSponsor(1);
+    }, intervalMs);
+  }
+
+  stepSponsor(delta) {
+    if (this.displayedAds.length <= 1) return;
+    const total = this.displayedAds.length;
+    this.currentSponsorIndex = (this.currentSponsorIndex + delta + total) % total;
+    this.renderSponsorHero(true);
+    this.renderSponsorSticky();
+  }
+
+  goToSponsor(index) {
+    if (this.displayedAds.length <= 1) return;
+    this.currentSponsorIndex = index;
+    this.renderSponsorHero(true);
+    this.renderSponsorSticky();
+    this.setupSponsorRotation();
+  }
+
+  // Renderiza Cards Patrocinados na Seção de Espaço Publicitário
   renderAds() {
     const container = document.getElementById('adsGridContainer');
-    if (!container || !window.ADS_CONFIG || !window.ADS_CONFIG.banners) return;
+    if (!container) return;
 
-    const banners = window.ADS_CONFIG.banners;
-    container.innerHTML = banners.map(ad => {
-      if (ad.tema === 'enigma') {
-        return `
-      <article class="ad-card ad-enigma" id="ad-${ad.id}">
+    if (!this.displayedAds.length) {
+      container.classList.remove('single-ad');
+      container.innerHTML = `
+        <div class="ads-empty-card">
+          <h3>Espaço disponível para sua empresa</h3>
+          <p>Destaque sua oficina, moto peças, chaveiro ou serviço automotivo para motoristas e motociclistas da região.</p>
+        </div>`;
+      return;
+    }
+
+    container.classList.toggle('single-ad', this.displayedAds.length === 1);
+    container.innerHTML = this.displayedAds.map(ad => this.renderAdCardHtml(ad)).join('');
+  }
+
+  renderAdCardHtml(ad) {
+    const waUrl = this.buildWhatsAppUrl(ad.whatsapp, ad.mensagemWhatsapp);
+    const igInfo = this.buildInstagramInfo(ad.instagram);
+    const telHref = this.hasValue(ad.telefoneFixo) ? this.sanitizeUrl(`tel:${ad.telefoneFixo}`) : '';
+    const mapsUrl = ad.googleMapsUrl;
+    const demoBadge = this.renderDemoBadgeHtml();
+
+    // Card com identidade visual exclusiva do Chaveiro Enigma (preservada e dinâmica)
+    if (ad.tema === 'enigma') {
+      const palavras = ad.nome.split(/\s+/);
+      const linha1 = palavras[0] ? palavras[0].toUpperCase() : ad.nome.toUpperCase();
+      const linha2 = palavras.slice(1).join(' ');
+      const badgeHtml = this.hasValue(ad.tag)
+        ? `<span class="enigma-badge">${this.escapeHtml(ad.tag.replace(/\s*horas/i, ''))}${/horas/i.test(ad.tag) ? '<small>HORAS</small>' : ''}</span>`
+        : '';
+
+      const infoLinhas = [];
+      if (this.hasValue(ad.horarioFuncionamento)) {
+        infoLinhas.push(`<span>🕒 ${this.escapeHtml(ad.horarioFuncionamento)}</span>`);
+      }
+      if (telHref && this.hasValue(ad.telefoneFixoTexto)) {
+        infoLinhas.push(`<a href="${this.escapeHtml(telHref)}">📞 ${this.escapeHtml(ad.telefoneFixoTexto)}</a>`);
+      }
+      if (this.hasValue(ad.endereco)) {
+        if (mapsUrl) {
+          infoLinhas.push(`<a href="${this.escapeHtml(mapsUrl)}" target="_blank" rel="noopener">📍 ${this.escapeHtml(ad.endereco)} · Ver rota</a>`);
+        } else {
+          infoLinhas.push(`<span>📍 ${this.escapeHtml(ad.endereco)}</span>`);
+        }
+      } else if (mapsUrl) {
+        infoLinhas.push(`<a href="${this.escapeHtml(mapsUrl)}" target="_blank" rel="noopener">📍 Ver localização no Google Maps</a>`);
+      }
+      if (igInfo) {
+        infoLinhas.push(`<a href="${this.escapeHtml(igInfo.url)}" target="_blank" rel="noopener">📸 Instagram ${this.escapeHtml(igInfo.label)}</a>`);
+      }
+
+      const ctaHtml = waUrl
+        ? `<a class="enigma-cta" href="${this.escapeHtml(waUrl)}" target="_blank" rel="noopener">💬 ${this.escapeHtml(ad.ctaTexto || 'Chamar no WhatsApp')}</a>`
+        : '';
+
+      return `
+      <article class="ad-card ad-enigma" id="ad-${this.escapeHtml(ad.slug)}">
         <div class="enigma-head">
           <div class="enigma-brand">
-            <span class="enigma-line1">CHAVEIRO</span>
-            <span class="enigma-line2">Enigma</span>
+            ${this.hasValue(ad.logoUrl)
+              ? `<img class="ad-card-logo" src="${this.escapeHtml(ad.logoUrl)}" alt="${this.escapeHtml(ad.nome)}" onerror="this.remove()">`
+              : `<span class="enigma-line1">${this.escapeHtml(linha1)}</span>${linha2 ? `<span class="enigma-line2">${this.escapeHtml(linha2)}</span>` : ''}`}
           </div>
-          <span class="enigma-badge">24<small>HORAS</small></span>
+          ${badgeHtml}
         </div>
         <div class="enigma-body">
-          <p class="enigma-title">${ad.titulo}</p>
-          ${ad.avaliacao ? `<p class="enigma-rating">${ad.avaliacao}</p>` : ''}
-          <ul class="enigma-list">
-            ${(ad.servicos || []).map(s => `<li>${s}</li>`).join('')}
-          </ul>
-          <div class="enigma-info">
-            <a href="tel:${ad.telefoneFixo}">📞 ${ad.telefoneFixoTexto}</a>
-            <a href="${ad.rotaUrl}" target="_blank" rel="noopener">📍 ${ad.endereco} · Ver rota</a>
-          </div>
+          ${demoBadge ? `<div style="margin-bottom: 10px;">${demoBadge}</div>` : ''}
+          ${this.hasValue(ad.slogan) ? `<p class="enigma-title">${this.escapeHtml(ad.slogan)}</p>` : ''}
+          ${this.hasValue(ad.avaliacao) ? `<p class="enigma-rating">${this.escapeHtml(ad.avaliacao)}</p>` : ''}
+          ${ad.servicos.length ? `<ul class="enigma-list">${ad.servicos.map(s => `<li>${this.escapeHtml(s)}</li>`).join('')}</ul>` : ''}
+          ${infoLinhas.length ? `<div class="enigma-info">${infoLinhas.join('')}</div>` : ''}
         </div>
-        <button class="enigma-cta" onclick="window.app.triggerAdClick('${ad.linkWhatsApp}', '${encodeURIComponent(ad.mensagemPadrao)}')">
-          💬 ${ad.ctaText}
-        </button>
+        ${ctaHtml}
       </article>`;
-      }
-      return `
-      <article class="ad-card" id="ad-${ad.id}">
+    }
+
+    // Card Dinâmico Padrão / Motociclista (oculta qualquer campo opcional vazio)
+    const motoClass = ad.tema === 'moto' ? ' ad-card-moto' : '';
+    const logoHtml = this.hasValue(ad.logoUrl)
+      ? `<div class="ad-card-logo-wrap"><img class="ad-card-logo" src="${this.escapeHtml(ad.logoUrl)}" alt="${this.escapeHtml(ad.nome)}" loading="lazy" onerror="this.parentElement.remove()"></div>`
+      : '';
+
+    const catTagHtml = (this.hasValue(ad.categoria) || this.hasValue(ad.icone))
+      ? `<div class="ad-tag">${this.hasValue(ad.icone) ? `<span>${this.escapeHtml(ad.icone)}</span>` : ''}${this.hasValue(ad.categoria) ? `<span>${this.escapeHtml(ad.categoria)}</span>` : ''}</div>`
+      : '';
+
+    const rightPills = [];
+    if (this.hasValue(ad.tag)) {
+      rightPills.push(`<span class="ad-card-tag-pill">${this.escapeHtml(ad.tag)}</span>`);
+    }
+    if (demoBadge) {
+      rightPills.push(demoBadge);
+    }
+
+    const headerRow = (catTagHtml || rightPills.length)
+      ? `<div class="ad-card-header-row">${catTagHtml}<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${rightPills.join('')}</div></div>`
+      : '';
+
+    const ratingHtml = this.hasValue(ad.avaliacao)
+      ? `<div class="ad-card-rating">${this.escapeHtml(ad.avaliacao)}</div>`
+      : '';
+
+    const sloganHtml = this.hasValue(ad.slogan)
+      ? `<p class="ad-desc">${this.escapeHtml(ad.slogan)}</p>`
+      : '';
+
+    const servicesHtml = ad.servicos.length
+      ? `<ul class="ad-card-services">${ad.servicos.map(s => `<li>${this.escapeHtml(s)}</li>`).join('')}</ul>`
+      : '';
+
+    const metaRows = [];
+    if (this.hasValue(ad.horarioFuncionamento)) {
+      metaRows.push(`<div class="ad-card-meta-item"><span>🕒</span><span>${this.escapeHtml(ad.horarioFuncionamento)}</span></div>`);
+    }
+    if (this.hasValue(ad.endereco)) {
+      const addrContent = mapsUrl
+        ? `<a class="ad-card-meta-link" href="${this.escapeHtml(mapsUrl)}" target="_blank" rel="noopener">${this.escapeHtml(ad.endereco)} · Ver rota</a>`
+        : `<span>${this.escapeHtml(ad.endereco)}</span>`;
+      metaRows.push(`<div class="ad-card-meta-item"><span>📍</span>${addrContent}</div>`);
+    }
+    if (telHref && this.hasValue(ad.telefoneFixoTexto)) {
+      metaRows.push(`<div class="ad-card-meta-item"><span>📞</span><a class="ad-card-meta-link" href="${this.escapeHtml(telHref)}">${this.escapeHtml(ad.telefoneFixoTexto)}</a></div>`);
+    }
+    const metaHtml = metaRows.length
+      ? `<div class="ad-card-meta">${metaRows.join('')}</div>`
+      : '';
+
+    const cardActions = [];
+    if (waUrl) {
+      cardActions.push(
+        `<a class="ad-cta-btn ad-cta-btn-wa" href="${this.escapeHtml(waUrl)}" target="_blank" rel="noopener"><span>💬 ${this.escapeHtml(ad.ctaTexto || 'Chamar no WhatsApp')}</span> ➔</a>`
+      );
+    }
+    if (mapsUrl) {
+      cardActions.push(
+        `<a class="ad-card-secondary-btn" href="${this.escapeHtml(mapsUrl)}" target="_blank" rel="noopener">📍 Rota</a>`
+      );
+    }
+    if (igInfo) {
+      cardActions.push(
+        `<a class="ad-card-secondary-btn" href="${this.escapeHtml(igInfo.url)}" target="_blank" rel="noopener">📸 ${this.escapeHtml(igInfo.label)}</a>`
+      );
+    }
+    const actionsHtml = cardActions.length
+      ? `<div class="ad-card-actions">${cardActions.join('')}</div>`
+      : '';
+
+    return `
+      <article class="ad-card${motoClass}" id="ad-${this.escapeHtml(ad.slug)}">
         <div class="ad-card-top">
-          <div class="ad-tag">
-            <span>${ad.icone}</span>
-            <span>${ad.tag}</span>
-          </div>
-          <h3 class="ad-title">${ad.titulo}</h3>
-          <p class="ad-desc">${ad.descricao}</p>
+          ${headerRow}
+          ${logoHtml}
+          <h3 class="ad-title">${this.escapeHtml(ad.nome)}</h3>
+          ${ratingHtml}
+          ${sloganHtml}
+          ${servicesHtml}
+          ${metaHtml}
         </div>
-        <button class="ad-cta-btn" onclick="window.app.triggerAdClick('${ad.linkWhatsApp}', '${encodeURIComponent(ad.mensagemPadrao)}')">
-          <span>${ad.ctaText}</span> ➔
-        </button>
+        ${actionsHtml}
       </article>`;
-    }).join('');
   }
 
   triggerAdClick(tel, encodedMsg) {
-    window.open(`https://wa.me/${tel}?text=${encodedMsg}`, '_blank');
+    const clean = this.cleanPhoneDigits(tel);
+    if (!clean) return;
+    window.open(`https://wa.me/${clean}?text=${encodedMsg || ''}`, '_blank');
   }
 
   escapeHtml(str) {
     if (!str) return '';
-    return str
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -657,11 +1277,3 @@ class PlacaApp {
 window.addEventListener('DOMContentLoaded', () => {
   window.app = new PlacaApp();
 });
-
-// Barra fixa do patrocinador aparece quando o destaque do topo sai da tela
-(function () {
-  const hero = document.getElementById('sponsorHero');
-  const bar = document.getElementById('sponsorSticky');
-  if (!hero || !bar || !('IntersectionObserver' in window)) { if (bar) bar.classList.add('visible'); return; }
-  new IntersectionObserver(([e]) => bar.classList.toggle('visible', !e.isIntersecting)).observe(hero);
-})();
