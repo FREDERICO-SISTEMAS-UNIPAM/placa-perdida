@@ -235,9 +235,9 @@
             <input id="loginEmail" type="email" placeholder="seuemail@gmail.com" autocomplete="username" required />
           </div>
           <div class="field">
-            <label for="loginPassword">Senha de Acesso da Câmera</label>
+            <label for="loginPassword">Senha Exclusiva da Câmera (não é a senha do seu Gmail)</label>
             <div class="input-wrap">
-              <input id="loginPassword" type="password" placeholder="Sua senha privada" autocomplete="current-password" required />
+              <input id="loginPassword" type="password" placeholder="Ex: Cam-XXXXXXXX (enviada no WhatsApp)" autocomplete="current-password" required />
               <button type="button" class="eye-btn" onclick="portal.togglePass('loginPassword')" title="Mostrar senha">👁️</button>
             </div>
           </div>
@@ -529,7 +529,7 @@
             unlocked = await decryptVaultDoc(email, password, doc);
           } catch (decErr) {
             if (!silentFail) {
-              this.showAuthMsg('Senha incorreta para esta conta Google.', 'err');
+              this.showAuthMsg('Senha da câmera incorreta. Use a senha exclusiva do painel (ex: Cam-...) enviada no seu WhatsApp — não digite a senha da sua conta Gmail.', 'err');
             }
             return;
           }
