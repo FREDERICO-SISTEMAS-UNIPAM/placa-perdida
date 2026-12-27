@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Minha Câmera Residencial | Achou Placa</title>
+  <meta name="description" content="Área privada multi-usuário para acesso seguro à câmera residencial e gravações em nuvem no Google Drive." />
+  <meta name="robots" content="noindex, nofollow" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="../cloud-config.js"></script>
+  <style>
+    :root {
+      --bg: #070d19;
+      --bg-card: #111a2e;
+      --bg-elevated: #17233d;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --blue: #3b82f6;
+      --danger: #ef4444;
+      --amber: #f59e0b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #132347 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    h1, h2, h3, .brand-title { font-family: 'Outfit', sans-serif; }
+
+    /* Topbar */
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 13, 25, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .topbar-inner {
+      max-width: 1120px; margin: 0 auto; padding: 14px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--text);
+    }
+    .brand-badge {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), #2563eb);
+      display: grid; place-items: center; font-size: 1.2rem;
+    }
+    .brand-title { font-size: 1.15rem; font-weight: 800; display: block; line-height: 1.1; }
+    .brand-sub { font-size: 0.76rem; color: var(--muted); }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 14px;
+      font-weight: 600; font-size: 0.86rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      text-decoration: none; transition: all 0.15s ease;
+      color: #fff; background: var(--bg-elevated); border: 1px solid var(--border);
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.07); }
+    .btn-primary { background: var(--primary); border-color: transparent; color: #042f2e; font-weight: 700; }
+    .btn-blue { background: var(--blue); border-color: transparent; }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn-active { background: var(--blue); border-color: #60a5fa; color: #fff; }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 60px; }
+
+    /* Auth Card */
+    .auth-wrap { max-width: 460px; margin: 28px auto; }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #09101f; padding: 5px; border-radius: 12px; margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 10px; border-radius: 9px; font-weight: 600; cursor: pointer; font-size: 0.86rem;
+    }
+    .tab-btn.active { background: var(--bg-elevated); color: var(--text); }
+
+    .google-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
+      color: #bfdbfe; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; margin-bottom: 12px;
+    }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .field input, .field select {
+      width: 100%; padding: 12px 14px; border-radius: 10px;
+      background: #09101f; border: 1px solid var(--border);
+      color: var(--text); font-size: 0.95rem; outline: none;
+    }
+    .field input:focus { border-color: var(--primary); }
+    .eye-btn {
+      position: absolute; right: 10px; background: none; border: none;
+      color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px;
+    }
+
+    .msg-box {
+      padding: 11px 13px; border-radius: 10px; font-size: 0.85rem;
+      margin-bottom: 14px; display: none; line-height: 1.4;
+    }
+    .msg-err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .msg-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45); color: #a7f3d0; }
+
+    /* Dashboard */
+    .dash-grid { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 20px; }
+    @media (max-width: 900px) { .dash-grid { grid-template-columns: 1fr; } }
+
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+    }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+    }
+    .live-on { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .live-cloud { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .player-stage {
+      width: 100%; background: #030712; border-radius: 12px;
+      overflow: hidden; border: 1px solid var(--border);
+      min-height: 260px; display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .player-stage img, .player-stage video {
+      width: 100%; max-height: 74vh; display: block; object-fit: contain;
+    }
+    .offline-notice {
+      padding: 28px 20px; text-align: center; max-width: 440px;
+    }
+    .controls-row {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    }
+    .controls-row .btn { flex: 1 1 auto; padding: 9px 11px; font-size: 0.82rem; }
+
+    /* Recordings list */
+    .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
+    .chip {
+      background: #09101f; border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: rgba(16, 185, 129, 0.18); border-color: var(--primary); color: #6ee7b7; }
+
+    .drive-player-box {
+      margin-bottom: 14px; display: none;
+      background: #050a15; border: 1px solid var(--primary); border-radius: 12px; padding: 10px;
+    }
+    .drive-player-box iframe {
+      width: 100%; height: 270px; border: none; border-radius: 8px; background: #000;
+    }
+    .rec-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 520px; overflow-y: auto; padding-right: 4px;
+    }
+    .rec-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #0a1224; border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
+    }
+    .rec-meta { display: flex; flex-direction: column; gap: 3px; }
+    .rec-title { font-weight: 700; font-size: 0.88rem; }
+    .rec-sub { font-size: 0.76rem; color: var(--muted); }
+
+    .info-banner {
+      margin-top: 18px; background: rgba(59, 130, 246, 0.09);
+      border: 1px solid rgba(59, 130, 246, 0.28); border-radius: 12px;
+      padding: 14px; font-size: 0.83rem; color: #cbd5e1; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="../" class="brand">
+        <div class="brand-badge">📷</div>
+        <div>
+          <span class="brand-title">Achou Placa • Câmeras</span>
+          <span class="brand-sub">Monitoramento Residencial Inteligente &amp; Nuvem</span>
+        </div>
+      </a>
+      <div class="top-actions">
+        <span id="userEmailBadge" style="font-size:0.82rem;color:var(--muted);display:none;"></span>
+        <button id="btnChangePwd" class="btn" style="display:none;" onclick="portal.changePasswordPrompt()">🔑 Trocar Senha</button>
+        <a href="../" class="btn">← Voltar ao Site</a>
+        <button id="btnLogout" class="btn btn-danger" style="display:none;" onclick="portal.logout()">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- ==================== TELA DE LOGIN / CADASTRO MULTI-USUÁRIO ==================== -->
+    <div id="authSection" class="auth-wrap">
+      <div class="card">
+        <div class="google-badge">🔒 Criptografia Ponta-a-Ponta (AES-256) por Conta Google</div>
+        <h2 style="margin:0 0 6px 0;font-size:1.35rem;">Acesse a Câmera da Sua Casa</h2>
+        <p style="margin:0 0 18px 0;color:var(--muted);font-size:0.88rem;line-height:1.45;">
+          Cada usuário acessa exclusivamente a própria câmera e as gravações do próprio Google Drive.
+        </p>
+
+        <div class="tabs">
+          <button id="tabLogin" class="tab-btn active" onclick="portal.switchAuthTab('login')">Entrar na Minha Câmera</button>
+          <button id="tabRegister" class="tab-btn" onclick="portal.switchAuthTab('register')">Cadastrar Minha Casa</button>
+        </div>
+
+        <div id="authMsg" class="msg-box"></div>
+
+        <!-- Formulário Login -->
+        <form id="loginForm" onsubmit="event.preventDefault(); portal.handleLogin();">
+          <div class="field">
+            <label for="loginEmail">E-mail da sua Conta Google</label>
+            <input id="loginEmail" type="email" placeholder="seuemail@gmail.com" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Senha de Acesso da Câmera</label>
+            <div class="input-wrap">
+              <input id="loginPassword" type="password" placeholder="Sua senha privada" autocomplete="current-password" required />
+              <button type="button" class="eye-btn" onclick="portal.togglePass('loginPassword')" title="Mostrar senha">👁️</button>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--muted);margin-bottom:16px;cursor:pointer;">
+            <input id="rememberMe" type="checkbox" checked /> Manter conectado neste aparelho
+          </label>
+          <button id="btnLoginSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.95rem;">
+            Entrar e Ver Minha Câmera →
+          </button>
+        </form>
+
+        <!-- Formulário Cadastro de Novo Usuário -->
+        <form id="registerForm" style="display:none;" onsubmit="event.preventDefault(); portal.handleRegister();">
+          <div class="field">
+            <label for="regEmail">Seu E-mail Google (@gmail.com)</label>
+            <input id="regEmail" type="email" placeholder="voce@gmail.com" required />
+          </div>
+          <div class="field">
+            <label for="regPassword">Crie uma Senha Privada para sua Câmera</label>
+            <div class="input-wrap">
+              <input id="regPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+              <button type="button" class="eye-btn" onclick="portal.togglePass('regPassword')">👁️</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="regCamName">Nome da Câmera / Local</label>
+            <input id="regCamName" type="text" placeholder="Ex: Câmera Garagem / Varanda" required />
+          </div>
+          <div class="field">
+            <label for="regDriveUrl">Link da Pasta no seu Google Drive (opcional)</label>
+            <input id="regDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+          </div>
+          <div class="field">
+            <label for="regTunnelUrl">URL HTTPS do Gateway / Cloudflare Tunnel da sua Câmera (opcional)</label>
+            <input id="regTunnelUrl" type="url" placeholder="https://sua-camera.trycloudflare.com" />
+          </div>
+          <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.95rem;">
+            Criar Meu Cofre Criptografado
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== PAINEL AUTENTICADO DA CÂMERA ==================== -->
+    <div id="dashboardSection" style="display:none;">
+      <div id="dashToast" class="msg-box msg-ok" style="max-width:600px;margin:0 auto 16px;"></div>
+
+      <div class="dash-grid">
+        <!-- Coluna Esquerda: Vídeo Ao Vivo -->
+        <div class="card">
+          <div class="status-bar">
+            <div>
+              <h2 id="camTitle" style="margin:0;font-size:1.2rem;">Minha Câmera</h2>
+              <div id="lastDetText" style="font-size:0.8rem;color:var(--muted);margin-top:2px;">Verificando conexão ao vivo...</div>
+            </div>
+            <div id="liveBadge" class="live-pill live-cloud">
+              <span class="dot"></span>
+              <span id="liveBadgeText">Conectando...</span>
+            </div>
+          </div>
+
+          <div class="player-stage" id="playerStage">
+            <img id="liveImg" alt="Transmissão ao vivo da câmera" style="display:none;" />
+            <video id="liveVideo" playsinline controls autoplay style="display:none;"></video>
+            <div id="offlineBox" class="offline-notice" style="display:none;">
+              <div style="font-size:2.2rem;margin-bottom:8px;">☁️</div>
+              <h3 style="margin:0 0 8px 0;font-size:1.05rem;">Modo Nuvem 24h Ativo</h3>
+              <p style="margin:0;color:var(--muted);font-size:0.85rem;line-height:1.5;">
+                O transmissor local da sua casa está desligado ou reconectando no momento, mas <b>todas as suas gravações de movimento salvas no Google Drive estão disponíveis ao lado 24h/dia!</b>
+              </p>
+              <button class="btn btn-blue" style="margin-top:14px;" onclick="portal.reconnectLive()">🔄 Tentar Reconectar Ao Vivo</button>
+            </div>
+          </div>
+
+          <!-- Botões de modo de visualização ao vivo -->
+          <div class="controls-row" id="liveControlsRow">
+            <button id="btnModeMjpeg" class="btn btn-active" onclick="portal.setLiveMode('mjpeg')">📡 Ao Vivo Fluido</button>
+            <button id="btnModeAudio" class="btn" onclick="portal.setLiveMode('audio')">🔊 Vídeo + Áudio</button>
+            <button id="btnModeHd" class="btn" onclick="portal.setLiveMode('hd')">🔍 Foto 2K Ultra-HD</button>
+            <button id="btnToggleZones" class="btn" onclick="portal.toggleZones()">🛡️ Zonas IA</button>
+            <button class="btn" onclick="portal.goFullscreen()">⛶ Tela Cheia</button>
+          </div>
+
+          <!-- Comandos remotos de gravação e definição -->
+          <div class="controls-row" id="remoteActionsRow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <button class="btn btn-primary" onclick="portal.triggerRemoteRecord()">⏺️ Gravar 10s no Drive Agora</button>
+            <select id="remoteQualitySelect" class="btn" style="background:#09101f;color:var(--text);" onchange="portal.changeRemoteQuality(this.value)">
+              <option value="hd">Gravação: Alta 2K (2304x2592)</option>
+              <option value="md">Gravação: Média HD (1280x1440)</option>
+              <option value="sd">Gravação: Econômica (640x720)</option>
+            </select>
+          </div>
+
+          <div class="info-banner">
+            <b>💡 Acesso sem o PC ligado:</b> Suas gravações de movimento (pessoas e animais, ignorando folhas da árvore) ficam salvas direto na nuvem do seu <b>Google Drive</b> e abrem aqui 24h por dia mesmo com seu computador desligado. Para manter também o <i>Ao Vivo</i> 24h com o PC principal desligado, basta rodar esta mesma ponte em um mini-box Wi-Fi de 3W (Orange Pi / Raspberry Pi / TV Box Linux) junto ao roteador.
+          </div>
+        </div>
+
+        <!-- Coluna Direita: Gravações na Nuvem (Google Drive 24/7) -->
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;font-size:1.15rem;">☁️ Gravações no Google Drive</h2>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Disponíveis 24h mesmo com o PC de casa desligado</div>
+            </div>
+            <a id="btnDriveFolder" href="https://drive.google.com" target="_blank" rel="noopener" class="btn btn-primary" style="padding:8px 12px;font-size:0.8rem;">
+              Abrir Pasta no Drive ↗
+            </a>
+          </div>
+
+          <div class="filter-row">
+            <button class="chip active" data-filter="all" onclick="portal.setFilter('all', this)">Todos</button>
+            <button class="chip" data-filter="pessoa" onclick="portal.setFilter('pessoa', this)">🚶 Pessoas</button>
+            <button class="chip" data-filter="animal" onclick="portal.setFilter('animal', this)">🐾 Animais</button>
+            <button class="chip" data-filter="outros" onclick="portal.setFilter('outros', this)">🎬 Testes / Remotos</button>
+          </div>
+
+          <!-- Player embutido do Google Drive -->
+          <div id="drivePlayerBox" class="drive-player-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;">
+              <span id="drivePlayingTitle" style="font-size:0.82rem;font-weight:700;color:#6ee7b7;">Reproduzindo gravação</span>
+              <div style="display:flex;gap:6px;">
+                <a id="driveDirectLink" href="#" target="_blank" rel="noopener" class="btn" style="padding:5px 9px;font-size:0.75rem;">Abrir no App Drive ↗</a>
+                <button class="btn" style="padding:5px 9px;font-size:0.75rem;" onclick="document.getElementById('drivePlayerBox').style.display='none';document.getElementById('driveIframe').src='about:blank';">✕</button>
+              </div>
+            </div>
+            <iframe id="driveIframe" allow="autoplay; fullscreen"></iframe>
+          </div>
+
+          <div id="recordingsList" class="rec-list">
+            <div style="color:var(--muted);font-size:0.85rem;padding:16px 0;">Carregando histórico de gravações...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SESSION_STORAGE_KEY = 'achouplaca_cam_session_v1';
+
+    function getFirebaseBase() {
+      if (window.CLOUD_CONFIG && window.CLOUD_CONFIG.firebaseUrl) {
+        return window.CLOUD_CONFIG.firebaseUrl.replace(/\/+$/, '');
+      }
+      return 'https://placa-perdida-63264-default-rtdb.firebaseio.com';
+    }
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    function bytesToB64(bytes) {
+      let bin = '';
+      const arr = new Uint8Array(bytes);
+      for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+      return btoa(bin);
+    }
+
+    async function sha256Hex(str) {
+      const data = new TextEncoder().encode(str);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function deriveAesKey(emailNorm, password, saltBytes) {
+      const material = new TextEncoder().encode(`${emailNorm}:${password}`);
+      const baseKey = await crypto.subtle.importKey('raw', material, 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function decryptVaultDoc(email, password, doc) {
+      const norm = email.trim().toLowerCase();
+      const salt = b64ToBytes(doc.salt_b64);
+      const iv = b64ToBytes(doc.iv_b64);
+      const ct = b64ToBytes(doc.ct_b64);
+      const key = await deriveAesKey(norm, password, salt);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    async function encryptVaultDoc(email, password, payloadObj) {
+      const norm = email.trim().toLowerCase();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveAesKey(norm, password, salt);
+      const plainBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+      const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
+      return {
+        v: 1,
+        salt_b64: bytesToB64(salt),
+        iv_b64: bytesToB64(iv),
+        ct_b64: bytesToB64(ctBuf),
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    const portal = {
+      vault: null,
+      creds: null,
+      liveOnline: false,
+      liveMode: 'mjpeg',
+      showZones: false,
+      activeFilter: 'all',
+      pollTimer: null,
+
+      init() {
+        const params = new URLSearchParams(window.location.search);
+        const preEmail = params.get('email');
+        if (preEmail) document.getElementById('loginEmail').value = preEmail;
+
+        try {
+          const saved = localStorage.getItem(SESSION_STORAGE_KEY) || sessionStorage.getItem(SESSION_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.email && parsed.password) {
+              document.getElementById('loginEmail').value = parsed.email;
+              document.getElementById('loginPassword').value = parsed.password;
+              this.loginWith(parsed.email, parsed.password, true, true);
+            }
+          }
+        } catch (e) {}
+      },
+
+      switchAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('tabLogin').classList.toggle('active', isLogin);
+        document.getElementById('tabRegister').classList.toggle('active', !isLogin);
+        document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+        this.showAuthMsg('', '');
+      },
+
+      togglePass(id) {
+        const el = document.getElementById(id);
+        el.type = el.type === 'password' ? 'text' : 'password';
+      },
+
+      showAuthMsg(text, kind) {
+        const box = document.getElementById('authMsg');
+        if (!text) { box.style.display = 'none'; return; }
+        box.textContent = text;
+        box.className = 'msg-box ' + (kind === 'ok' ? 'msg-ok' : 'msg-err');
+        box.style.display = 'block';
+      },
+
+      showToast(text) {
+        const box = document.getElementById('dashToast');
+        box.textContent = text;
+        box.style.display = 'block';
+        setTimeout(() => { box.style.display = 'none'; }, 3800);
+      },
+
+      async handleLogin() {
+        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+        const pass = document.getElementById('loginPassword').value;
+        const remember = document.getElementById('rememberMe').checked;
+        await this.loginWith(email, pass, remember, false);
+      },
+
+      async loginWith(email, password, remember, silentFail) {
+        const btn = document.getElementById('btnLoginSubmit');
+        btn.disabled = true;
+        btn.textContent = 'Descriptografando seu cofre...';
+        this.showAuthMsg('', '');
+
+        try {
+          const vaultKey = await sha256Hex(`achouplaca-cam-v1:${email}`);
+          const res = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json?t=${Date.now()}`);
+          if (!res.ok) throw new Error('Falha ao conectar na nuvem.');
+          const doc = await res.json();
+          if (!doc || !doc.ct_b64) {
+            if (!silentFail) {
+              this.showAuthMsg('Nenhuma câmera vinculada a este e-mail Google ainda. Use a aba "Cadastrar Minha Casa" para configurar a câmera da sua residência.', 'err');
+            }
+            return;
+          }
+
+          let unlocked;
+          try {
+            unlocked = await decryptVaultDoc(email, password, doc);
+          } catch (decErr) {
+            if (!silentFail) {
+              this.showAuthMsg('Senha incorreta para esta conta Google.', 'err');
+            }
+            return;
+          }
+
+          this.creds = { email, password, vaultKey };
+          this.vault = unlocked;
+
+          const storePayload = JSON.stringify({ email, password });
+          if (remember) localStorage.setItem(SESSION_STORAGE_KEY, storePayload);
+          else sessionStorage.setItem(SESSION_STORAGE_KEY, storePayload);
+
+          this.enterDashboard();
+        } catch (err) {
+          if (!silentFail) this.showAuthMsg('Erro ao autenticar: ' + err.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Entrar e Ver Minha Câmera →';
+        }
+      },
+
+      async handleRegister() {
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+        const camName = document.getElementById('regCamName').value.trim();
+        const driveUrl = document.getElementById('regDriveUrl').value.trim();
+        const tunnelUrl = document.getElementById('regTunnelUrl').value.trim().replace(/\/+$/, '');
+
+        const btn = document.getElementById('btnRegSubmit');
+        btn.disabled = true;
+        this.showAuthMsg('', '');
+
+        try {
+          const vaultKey = await sha256Hex(`achouplaca-cam-v1:${email}`);
+          const checkRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`);
+          const existing = await checkRes.json();
+          if (existing && existing.ct_b64) {
+            this.showAuthMsg('Já existe uma câmera vinculada a este e-mail Google! Faça login na aba "Entrar na Minha Câmera".', 'err');
+            return;
+          }
+
+          const payload = {
+            owner_email: email,
+            camera_name: camName || 'Minha Câmera Residencial',
+            tunnel_url: tunnelUrl,
+            stream_token: '',
+            drive_folder_url: driveUrl || 'https://drive.google.com',
+            recordings: [],
+            heartbeat_epoch: Math.floor(Date.now() / 1000)
+          };
+
+          const encDoc = await encryptVaultDoc(email, password, payload);
+          const putRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(encDoc)
+          });
+          if (!putRes.ok) throw new Error('Não foi possível salvar seu cofre na nuvem.');
+
+          this.creds = { email, password, vaultKey };
+          this.vault = payload;
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email, password }));
+          this.enterDashboard();
+        } catch (err) {
+          this.showAuthMsg('Erro no cadastro: ' + err.message, 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      },
+
+      logout() {
+        if (this.pollTimer) clearInterval(this.pollTimer);
+        this.stopStreams();
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        this.vault = null;
+        this.creds = null;
+        document.getElementById('dashboardSection').style.display = 'none';
+        document.getElementById('authSection').style.display = 'block';
+        document.getElementById('btnLogout').style.display = 'none';
+        document.getElementById('btnChangePwd').style.display = 'none';
+        document.getElementById('userEmailBadge').style.display = 'none';
+        document.getElementById('loginPassword').value = '';
+      },
+
+      enterDashboard() {
+        document.getElementById('authSection').style.display = 'none';
+        document.getElementById('dashboardSection').style.display = 'block';
+        document.getElementById('btnLogout').style.display = 'inline-flex';
+        document.getElementById('btnChangePwd').style.display = 'inline-flex';
+        const badge = document.getElementById('userEmailBadge');
+        badge.textContent = `👤 ${this.creds.email}`;
+        badge.style.display = 'inline-block';
+
+        document.getElementById('camTitle').textContent = this.vault.camera_name || 'Minha Câmera';
+        if (this.vault.drive_folder_url) {
+          document.getElementById('btnDriveFolder').href = this.vault.drive_folder_url;
+        }
+
+        this.renderRecordings();
+        this.reconnectLive();
+
+        if (this.pollTimer) clearInterval(this.pollTimer);
+        this.pollTimer = setInterval(() => this.pollGatewayAndVault(), 12000);
+      },
+
+      stopStreams() {
+        const img = document.getElementById('liveImg');
+        const vid = document.getElementById('liveVideo');
+        img.src = '';
+        img.style.display = 'none';
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+        vid.style.display = 'none';
+      },
+
+      async refreshVaultSilently() {
+        if (!this.creds) return false;
+        try {
+          const res = await fetch(`${getFirebaseBase()}/cameras_vault/${this.creds.vaultKey}.json?t=${Date.now()}`);
+          if (!res.ok) return false;
+          const doc = await res.json();
+          if (!doc || !doc.ct_b64) return false;
+          const unlocked = await decryptVaultDoc(this.creds.email, this.creds.password, doc);
+          const oldTunnel = this.vault ? this.vault.tunnel_url : '';
+          this.vault = unlocked;
+          this.renderRecordings();
+          return unlocked.tunnel_url !== oldTunnel;
+        } catch (e) {
+          return false;
+        }
+      },
+
+      async reconnectLive() {
+        await this.refreshVaultSilently();
+        const ok = await this.pingGateway();
+        if (ok) {
+          this.startActiveLiveMode();
+        } else {
+          this.showOfflineState();
+        }
+      },
+
+      async pingGateway() {
+        if (!this.vault || !this.vault.tunnel_url) return false;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5500);
+        try {
+          const url = `${this.vault.tunnel_url}/api/ping?token=${encodeURIComponent(this.vault.stream_token || '')}`;
+          const res = await fetch(url, { signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) return false;
+          const data = await res.json();
+          if (!data || !data.ok) return false;
+
+          this.liveOnline = true;
+          const badge = document.getElementById('liveBadge');
+          badge.className = 'live-pill live-on';
+          document.getElementById('liveBadgeText').textContent = data.recorder.is_recording
+            ? 'GRAVANDO AGORA'
+            : 'AO VIVO • Online';
+          document.getElementById('lastDetText').textContent =
+            `Último evento: ${data.recorder.last_detection} • ${data.uploader.uploaded_count} vídeos no Drive`;
+
+          if (data.recorder.video_quality) {
+            document.getElementById('remoteQualitySelect').value = data.recorder.video_quality;
+          }
+          if (Array.isArray(data.recordings) && data.recordings.length > 0) {
+            this.vault.recordings = data.recordings;
+            this.renderRecordings();
+          }
+          return true;
+        } catch (e) {
+          clearTimeout(t);
+          return false;
+        }
+      },
+
+      async pollGatewayAndVault() {
+        const ok = await this.pingGateway();
+        if (!ok) {
+          const tunnelChanged = await this.refreshVaultSilently();
+          if (tunnelChanged && await this.pingGateway()) {
+            this.startActiveLiveMode();
+            return;
+          }
+          if (this.liveOnline) {
+            this.liveOnline = false;
+            this.showOfflineState();
+          }
+        }
+      },
+
+      showOfflineState() {
+        this.liveOnline = false;
+        this.stopStreams();
+        document.getElementById('offlineBox').style.display = 'block';
+        const badge = document.getElementById('liveBadge');
+        badge.className = 'live-pill live-cloud';
+        document.getElementById('liveBadgeText').textContent = 'Modo Nuvem 24h';
+        document.getElementById('lastDetText').textContent = 'Gravações do Google Drive disponíveis ao lado';
+      },
+
+      setLiveMode(mode) {
+        this.liveMode = mode;
+        document.getElementById('btnModeMjpeg').classList.toggle('btn-active', mode === 'mjpeg');
+        document.getElementById('btnModeAudio').classList.toggle('btn-active', mode === 'audio');
+        document.getElementById('btnModeHd').classList.toggle('btn-active', mode === 'hd');
+        if (this.liveOnline) this.startActiveLiveMode();
+      },
+
+      toggleZones() {
+        this.showZones = !this.showZones;
+        document.getElementById('btnToggleZones').classList.toggle('btn-active', this.showZones);
+        if (this.liveOnline && this.liveMode === 'mjpeg') this.startActiveLiveMode();
+      },
+
+      startActiveLiveMode() {
+        if (!this.vault || !this.vault.tunnel_url) {
+          this.showOfflineState();
+          return;
+        }
+        document.getElementById('offlineBox').style.display = 'none';
+        const img = document.getElementById('liveImg');
+        const vid = document.getElementById('liveVideo');
+        const base = this.vault.tunnel_url;
+        const tok = encodeURIComponent(this.vault.stream_token || '');
+
+        if (this.liveMode === 'audio') {
+          img.src = '';
+          img.style.display = 'none';
+          vid.style.display = 'block';
+          vid.src = `${base}/api/live_audio.mp4?token=${tok}&t=${Date.now()}`;
+          vid.play().catch(() => {});
+        } else if (this.liveMode === 'hd') {
+          vid.pause();
+          vid.removeAttribute('src');
+          vid.style.display = 'none';
+          img.style.display = 'block';
+          img.src = `${base}/api/hd.jpg?token=${tok}&t=${Date.now()}`;
+          this.showToast('Carregando quadro Ultra-HD 2K (2304x2592)... dê zoom com os dedos!');
+        } else {
+          vid.pause();
+          vid.removeAttribute('src');
+          vid.style.display = 'none';
+          img.style.display = 'block';
+          const z = this.showZones ? '1' : '0';
+          img.src = `${base}/api/live.mjpeg?zones=${z}&token=${tok}&t=${Date.now()}`;
+        }
+      },
+
+      goFullscreen() {
+        const stage = document.getElementById('playerStage');
+        if (stage.requestFullscreen) stage.requestFullscreen();
+        else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+      },
+
+      async triggerRemoteRecord() {
+        if (!this.liveOnline || !this.vault.tunnel_url) {
+          this.showToast('A câmera precisa estar conectada ao vivo para disparo remoto manual.');
+          return;
+        }
+        try {
+          const tok = encodeURIComponent(this.vault.stream_token || '');
+          const res = await fetch(`${this.vault.tunnel_url}/api/record-now?token=${tok}`, { method: 'POST' });
+          const d = await res.json();
+          if (d.ok) this.showToast('Gravação de 10s (+5s pré-roll) iniciada! Subirá ao Google Drive em instantes.');
+        } catch (e) {
+          this.showToast('Falha ao enviar comando remoto.');
+        }
+      },
+
+      async changeRemoteQuality(q) {
+        if (!this.liveOnline || !this.vault.tunnel_url) return;
+        try {
+          const tok = encodeURIComponent(this.vault.stream_token || '');
+          const res = await fetch(`${this.vault.tunnel_url}/api/set-quality?token=${tok}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quality: q })
+          });
+          const d = await res.json();
+          if (d.ok) this.showToast('Definição de gravação atualizada remotamente!');
+        } catch (e) {}
+      },
+
+      async changePasswordPrompt() {
+        const np = prompt('Digite a nova senha privada para sua câmera (mínimo 6 caracteres):');
+        if (!np) return;
+        if (np.trim().length < 6) {
+          alert('A senha deve ter pelo menos 6 caracteres.');
+          return;
+        }
+        const cleanPwd = np.trim();
+        try {
+          if (this.liveOnline && this.vault.tunnel_url && this.vault.stream_token) {
+            const tok = encodeURIComponent(this.vault.stream_token);
+            const r = await fetch(`${this.vault.tunnel_url}/api/change-password?token=${tok}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ new_password: cleanPwd })
+            });
+            const d = await r.json();
+            if (!d.ok) throw new Error(d.error || 'Falha ao atualizar no servidor');
+          } else {
+            const encDoc = await encryptVaultDoc(this.creds.email, cleanPwd, this.vault);
+            await fetch(`${getFirebaseBase()}/cameras_vault/${this.creds.vaultKey}.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(encDoc)
+            });
+          }
+          this.creds.password = cleanPwd;
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email: this.creds.email, password: cleanPwd }));
+          this.showToast('Senha atualizada e criptografada com sucesso!');
+        } catch (err) {
+          alert('Não foi possível alterar a senha: ' + err.message);
+        }
+      },
+
+      setFilter(f, el) {
+        this.activeFilter = f;
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        this.renderRecordings();
+      },
+
+      formatLabel(lbl) {
+        const map = {
+          pessoa: '🚶 Pessoa detectada',
+          cachorro: '🐶 Cachorro detectado',
+          gato: '🐱 Gato detectado',
+          animal: '🐾 Animal detectado',
+          remoto: '📱 Gravação remota',
+          teste: '🎬 Teste de gravação'
+        };
+        return map[lbl] || `📹 ${lbl}`;
+      },
+
+      formatBrDate(isoLike) {
+        // "2026-12-26 20:08:19" -> "26/12/2026 às 20:08:19"
+        const m = String(isoLike || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/);
+        if (!m) return isoLike || '';
+        return `${m[3]}/${m[2]}/${m[1]} às ${m[4]}`;
+      },
+
+      renderRecordings() {
+        const listEl = document.getElementById('recordingsList');
+        const all = (this.vault && Array.isArray(this.vault.recordings)) ? this.vault.recordings : [];
+        const filtered = all.filter(item => {
+          if (this.activeFilter === 'all') return true;
+          if (this.activeFilter === 'pessoa') return item.label === 'pessoa';
+          if (this.activeFilter === 'animal') return ['cachorro', 'gato', 'animal', 'cavalo'].includes(item.label);
+          return !['pessoa', 'cachorro', 'gato', 'animal', 'cavalo'].includes(item.label);
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div style="color:var(--muted);font-size:0.85rem;padding:18px 4px;">Nenhuma gravação encontrada neste filtro.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(ev => {
+          const title = this.formatLabel(ev.label);
+          const dt = this.formatBrDate(ev.event_time);
+          const fid = ev.file_id || '';
+          const btnHtml = fid
+            ? `<button class="btn btn-blue" style="padding:7px 11px;font-size:0.78rem;" onclick="portal.playDriveClip('${fid}', '${title.replace(/'/g, '')} — ${dt}')">▶ Assistir</button>`
+            : `<a class="btn" style="padding:7px 11px;font-size:0.78rem;" href="${this.vault.drive_folder_url}" target="_blank">Ver na Pasta</a>`;
+          return `
+            <div class="rec-item">
+              <div class="rec-meta">
+                <span class="rec-title">${title}</span>
+                <span class="rec-sub">${dt} • ${ev.size_mb} MB</span>
+              </div>
+              ${btnHtml}
+            </div>
+          `;
+        }).join('');
+      },
+
+      playDriveClip(fileId, caption) {
+        const box = document.getElementById('drivePlayerBox');
+        const iframe = document.getElementById('driveIframe');
+        document.getElementById('drivePlayingTitle').textContent = caption;
+        document.getElementById('driveDirectLink').href = `https://drive.google.com/file/d/${fileId}/view`;
+        iframe.src = `https://drive.google.com/file/d/${fileId}/preview`;
+        box.style.display = 'block';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => portal.init());
+  </script>
+</body>
+</html>
