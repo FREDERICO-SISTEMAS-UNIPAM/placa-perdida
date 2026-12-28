@@ -249,35 +249,64 @@
           </button>
         </form>
 
-        <!-- Formulário Cadastro de Novo Usuário -->
-        <form id="registerForm" style="display:none;" onsubmit="event.preventDefault(); portal.handleRegister();">
-          <div class="field">
-            <label for="regEmail">Seu E-mail Google (@gmail.com)</label>
-            <input id="regEmail" type="email" placeholder="voce@gmail.com" required />
-          </div>
-          <div class="field">
-            <label for="regPassword">Crie uma Senha Privada para sua Câmera</label>
-            <div class="input-wrap">
-              <input id="regPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required />
-              <button type="button" class="eye-btn" onclick="portal.togglePass('regPassword')">👁️</button>
+        <!-- Formulário Cadastro de Novo Usuário (Com Instalador Automático p/ Leigos) -->
+        <div id="registerForm" style="display:none;">
+          <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:12px;padding:14px;margin-bottom:14px;">
+            <div style="font-weight:800;font-size:0.95rem;color:#6ee7b7;margin-bottom:6px;">
+              ✨ Conecte a Câmera do seu Wi-Fi Automaticamente (Sem configurar roteador!)
+            </div>
+            <ol style="margin:0 0 12px 18px;padding:0;font-size:0.82rem;color:#cbd5e1;line-height:1.55;">
+              <li>Baixe e abra o <b>Conector Achou Placa</b> em um PC/notebook (ou mini-box) ligado no <b>mesmo Wi-Fi da sua câmera</b>;</li>
+              <li>Ele <b>encontra sua câmera sozinho</b> (Leboss/iCSee, Intelbras, Tapo, Hikvision, Yoosee, V380);</li>
+              <li>Digite seu <b>E-mail Google</b> e crie sua senha no assistente — depois é só entrar aqui pelo celular de qualquer lugar!</li>
+            </ol>
+
+            <a href="downloads/Conector-AchouPlaca-Windows.bat" download class="btn btn-primary" style="width:100%;padding:12px;font-size:0.92rem;margin-bottom:8px;">
+              🪟 Baixar Instalador Automático (Windows 10 / 11)
+            </a>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a href="downloads/instalar-conector-linux.sh" download class="btn btn-blue" style="flex:1;padding:10px;font-size:0.82rem;">
+                🐧 Baixar p/ Linux &amp; Mini-Box
+              </a>
+              <button type="button" class="btn" style="flex:1;padding:10px;font-size:0.82rem;" onclick="navigator.clipboard.writeText('curl -fsSL https://www.achouplaca.com.br/cameras/downloads/instalar-conector-linux.sh | bash');portal.showAuthMsg('Comando Linux copiado! Cole no terminal e aperte Enter.','ok');">
+                📋 Copiar Comando 1-Clique (Linux)
+              </button>
             </div>
           </div>
-          <div class="field">
-            <label for="regCamName">Nome da Câmera / Local</label>
-            <input id="regCamName" type="text" placeholder="Ex: Câmera Garagem / Varanda" required />
-          </div>
-          <div class="field">
-            <label for="regDriveUrl">Link da Pasta no seu Google Drive (opcional)</label>
-            <input id="regDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
-          </div>
-          <div class="field">
-            <label for="regTunnelUrl">URL HTTPS do Gateway / Cloudflare Tunnel da sua Câmera (opcional)</label>
-            <input id="regTunnelUrl" type="url" placeholder="https://sua-camera.trycloudflare.com" />
-          </div>
-          <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.95rem;">
-            Criar Meu Cofre Criptografado
-          </button>
-        </form>
+
+          <details style="font-size:0.82rem;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;">
+            <summary style="cursor:pointer;font-weight:600;color:var(--text);">Configuração Manual Avançada (se você já possui URL de túnel própria)</summary>
+            <form style="margin-top:12px;" onsubmit="event.preventDefault(); portal.handleRegister();">
+              <div class="field">
+                <label for="regEmail">Seu E-mail Google (@gmail.com)</label>
+                <input id="regEmail" type="email" placeholder="voce@gmail.com" required />
+              </div>
+              <div class="field">
+                <label for="regPassword">Crie uma Senha Privada para sua Câmera</label>
+                <div class="input-wrap">
+                  <input id="regPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+                  <button type="button" class="eye-btn" onclick="portal.togglePass('regPassword')">👁️</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="regCamName">Nome da Câmera / Local</label>
+                <input id="regCamName" type="text" placeholder="Ex: Câmera Garagem / Varanda" required />
+              </div>
+              <div class="field">
+                <label for="regDriveUrl">Link da Pasta no seu Google Drive (opcional)</label>
+                <input id="regDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+              </div>
+              <div class="field">
+                <label for="regTunnelUrl">URL HTTPS do Gateway / Cloudflare Tunnel da sua Câmera (opcional)</label>
+                <input id="regTunnelUrl" type="url" placeholder="https://sua-camera.trycloudflare.com" />
+              </div>
+              <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-size:0.9rem;">
+                Criar Meu Cofre Criptografado Manualmente
+              </button>
+            </form>
+          </details>
+        </div>
       </div>
     </div>
 
