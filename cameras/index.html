@@ -249,29 +249,32 @@
           </button>
         </form>
 
-        <!-- Formulário Cadastro de Novo Usuário (Com Instalador Automático p/ Leigos) -->
+        <!-- Formulário Cadastro de Novo Usuário (Com Instalador Automático Nativo .exe / .deb + Detecção de Sistema) -->
         <div id="registerForm" style="display:none;">
           <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:12px;padding:14px;margin-bottom:14px;">
             <div style="font-weight:800;font-size:0.95rem;color:#6ee7b7;margin-bottom:6px;">
               ✨ Conecte a Câmera do seu Wi-Fi Automaticamente (Sem configurar roteador!)
             </div>
             <ol style="margin:0 0 12px 18px;padding:0;font-size:0.82rem;color:#cbd5e1;line-height:1.55;">
-              <li>Baixe e abra o <b>Conector Achou Placa</b> em um PC/notebook (ou mini-box) ligado no <b>mesmo Wi-Fi da sua câmera</b>;</li>
+              <li>Baixe e instale o <b>Conector Achou Placa</b> em um PC/notebook (ou mini-box) ligado no <b>mesmo Wi-Fi da sua câmera</b>;</li>
               <li>Ele <b>encontra sua câmera sozinho</b> (Leboss/iCSee, Intelbras, Tapo, Hikvision, Yoosee, V380);</li>
               <li>Digite seu <b>E-mail Google</b> e crie sua senha no assistente — depois é só entrar aqui pelo celular de qualquer lugar!</li>
             </ol>
 
-            <a href="downloads/Conector-AchouPlaca-Windows.bat" download class="btn btn-primary" style="width:100%;padding:12px;font-size:0.92rem;margin-bottom:8px;">
-              🪟 Baixar Instalador Automático (Windows 10 / 11)
-            </a>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="downloads/instalar-conector-linux.sh" download class="btn btn-blue" style="flex:1;padding:10px;font-size:0.82rem;">
-                🐧 Baixar p/ Linux &amp; Mini-Box
+            <!-- Botão Principal (ajustado automaticamente conforme Windows ou Linux do visitante!) -->
+            <div id="installerButtonsBox">
+              <a id="btnDownloadWin" href="downloads/Conector-AchouPlaca-Windows.exe" download class="btn btn-primary" style="width:100%;padding:13px;font-size:0.93rem;margin-bottom:8px;">
+                🪟 Baixar Instalador Automático — Windows 10 / 11 (.exe)
               </a>
-              <button type="button" class="btn" style="flex:1;padding:10px;font-size:0.82rem;" onclick="navigator.clipboard.writeText('curl -fsSL https://www.achouplaca.com.br/cameras/downloads/instalar-conector-linux.sh | bash');portal.showAuthMsg('Comando Linux copiado! Cole no terminal e aperte Enter.','ok');">
-                📋 Copiar Comando 1-Clique (Linux)
-              </button>
+
+              <div id="linuxRow" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a id="btnDownloadDeb" href="downloads/Conector-AchouPlaca-Linux.deb" download class="btn btn-blue" style="flex:1;padding:11px;font-size:0.84rem;">
+                  🐧 Baixar Aplicativo Linux (.deb)
+                </a>
+                <button type="button" class="btn" style="flex:1;padding:11px;font-size:0.82rem;" onclick="navigator.clipboard.writeText('curl -fsSL https://www.achouplaca.com.br/cameras/downloads/instalar-conector-linux.sh | bash');portal.showAuthMsg('Comando copiado! Abra o Terminal, cole (Ctrl+Shift+V) e aperte Enter.','ok');">
+                  📋 Copiar Comando Rápido (Terminal)
+                </button>
+              </div>
             </div>
           </div>
 
@@ -482,6 +485,25 @@
       pollTimer: null,
 
       init() {
+        // Detecta automaticamente se o visitante está no Linux para destacar o instalador .deb no topo!
+        const ua = (navigator.userAgent || '').toLowerCase();
+        if (ua.includes('linux') && !ua.includes('android')) {
+          const box = document.getElementById('installerButtonsBox');
+          const winBtn = document.getElementById('btnDownloadWin');
+          const debBtn = document.getElementById('btnDownloadDeb');
+          const linuxRow = document.getElementById('linuxRow');
+          if (box && winBtn && debBtn && linuxRow) {
+            debBtn.className = 'btn btn-primary';
+            debBtn.style.cssText = 'width:100%;padding:13px;font-size:0.93rem;margin-bottom:8px;';
+            debBtn.textContent = '🐧 Baixar Instalador Automático — Linux Ubuntu/Lubuntu/Mint (.deb)';
+            winBtn.className = 'btn';
+            winBtn.style.cssText = 'flex:1;padding:10px;font-size:0.82rem;margin-bottom:0;';
+            winBtn.textContent = '🪟 Baixar p/ Windows (.exe)';
+            box.insertBefore(debBtn, box.firstChild);
+            linuxRow.appendChild(winBtn);
+          }
+        }
+
         const params = new URLSearchParams(window.location.search);
         const preEmail = params.get('email');
         if (preEmail) document.getElementById('loginEmail').value = preEmail;
