@@ -79,6 +79,18 @@ def encrypt_vault(email: str, password: str, payload: dict[str, Any]) -> dict[st
     }
 
 
+def encrypt_with_raw_key_b64(key_b64: str, payload: dict[str, Any]) -> dict[str, Any]:
+    key = base64.b64decode(key_b64)
+    iv = os.urandom(12)
+    ct = AESGCM(key).encrypt(iv, json.dumps(payload, ensure_ascii=False).encode("utf-8"), None)
+    return {
+        "v": 1,
+        "iv_b64": base64.b64encode(iv).decode("ascii"),
+        "ct_b64": base64.b64encode(ct).decode("ascii"),
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
 def try_decrypt_vault(email: str, password: str, doc: dict[str, Any]) -> dict[str, Any] | None:
     try:
         norm = email.strip().lower()
@@ -335,7 +347,9 @@ class ClientCameraEngine:
         CONFIG_FILE.write_text(json.dumps(new_cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def is_configured(self) -> bool:
-        return bool(self.cfg.get("sd_rtsp_url") and self.cfg.get("owner_email") and self.cfg.get("portal_password"))
+        has_account = bool(self.cfg.get("owner_email") and self.cfg.get("portal_password"))
+        has_pair = bool(self.cfg.get("pair_channel_id") and self.cfg.get("pair_channel_key_b64"))
+        return bool(self.cfg.get("sd_rtsp_url") and (has_account or has_pair))
 
     def start_all(self) -> None:
         self._start_gateway_server()
@@ -432,6 +446,38 @@ class ClientCameraEngine:
     def publish_vault(self) -> bool:
         if not self.is_configured():
             return False
+        fb = self.cfg.get("firebase_url", FIREBASE_DEFAULT).rstrip("/")
+
+        # Modo 1: Pareado remotamente via Código de 6 Dígitos (sem exigir e-mail/senha em casa!)
+        if self.cfg.get("pair_channel_id") and self.cfg.get("pair_channel_key_b64"):
+            ch_id = self.cfg["pair_channel_id"]
+            ch_key = self.cfg["pair_channel_key_b64"]
+            enc_pair = encrypt_with_raw_key_b64(
+                ch_key,
+                {
+                    "tunnel_url": self.current_tunnel_url,
+                    "stream_token": self.cfg["stream_token"],
+                    "heartbeat_epoch": int(time.time()),
+                },
+            )
+            try:
+                req = urllib.request.Request(
+                    f"{fb}/cameras_paired_streams/{ch_id}.json",
+                    data=json.dumps(enc_pair).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="PUT",
+                )
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    if resp.status in (200, 201, 204):
+                        self.last_vault_sync = datetime.now().strftime("%H:%M:%S")
+                        if not (self.cfg.get("owner_email") and self.cfg.get("portal_password")):
+                            return True
+            except Exception as exc:
+                logger.warning("Erro ao publicar canal pareado: %s", exc)
+
+        if not (self.cfg.get("owner_email") and self.cfg.get("portal_password")):
+            return False
+
         email = self.cfg["owner_email"].strip().lower()
         pwd = self.cfg["portal_password"]
         fb = self.cfg.get("firebase_url", FIREBASE_DEFAULT).rstrip("/")
@@ -791,7 +837,12 @@ WIZARD_HTML = """<!DOCTYPE html>
     </div>
 
     <div class="card">
-      <h2>Passo 2 — Vincular ao seu E-mail Google no Site</h2>
+      <h2>Passo 2 — Vincular ao Celular (Código Rápido de 6 Dígitos OU E-mail)</h2>
+      <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);padding:12px;border-radius:10px;margin-bottom:14px;">
+        <label style="color:#6ee7b7;font-size:0.86rem;">📲 Opção A — Já cadastrou pelo celular na rua? Digite só o Código de 6 Dígitos:</label>
+        <input id="pairCode" type="text" maxlength="7" placeholder="Ex: 482915 (deixe em branco se preferir usar E-mail e Senha abaixo)" style="margin-top:4px;font-weight:700;letter-spacing:2px;" />
+      </div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">Ou Opção B — Cadastrar direto por aqui com E-mail Google e Senha:</div>
       <div class="row">
         <div>
           <label>Seu E-mail Google (@gmail.com)</label>
@@ -930,6 +981,7 @@ WIZARD_HTML = """<!DOCTYPE html>
             cam_password: document.getElementById('camPass').value,
             sd_url: testedSdUrl,
             hd_url: testedHdUrl,
+            pair_code: document.getElementById('pairCode').value,
             owner_email: document.getElementById('ownerEmail').value,
             portal_password: document.getElementById('portalPass').value,
             camera_name: document.getElementById('camName').value,
@@ -1030,15 +1082,10 @@ def run_wizard_server(engine: ClientCameraEngine) -> ThreadingHTTPServer:
                     self._json({"ok": False, "error": err})
 
             elif self.path == "/api/save-config":
+                pair_code = re.sub(r"\D", "", str(body.get("pair_code", "")))
                 email = str(body.get("owner_email", "")).strip().lower()
                 pwd = str(body.get("portal_password", "")).strip()
                 ip = str(body.get("ip", "")).strip()
-                if "@" not in email:
-                    self._json({"ok": False, "error": "Informe um e-mail Google válido."})
-                    return
-                if len(pwd) < 6:
-                    self._json({"ok": False, "error": "A senha privada do site deve ter pelo menos 6 caracteres."})
-                    return
 
                 sd_url = str(body.get("sd_url", "")).strip()
                 hd_url = str(body.get("hd_url", "")).strip()
@@ -1054,26 +1101,57 @@ def run_wizard_server(engine: ClientCameraEngine) -> ThreadingHTTPServer:
                         self._json({"ok": False, "error": err})
                         return
 
-                can_write, reason = engine.verify_can_write_vault(email, pwd)
-                if not can_write:
-                    self._json({"ok": False, "error": reason})
-                    return
+                pair_ch_id = ""
+                pair_ch_key = ""
+                cam_name_final = str(body.get("camera_name", "Minha Câmera")).strip() or "Minha Câmera"
+
+                if pair_code:
+                    if len(pair_code) != 6:
+                        self._json({"ok": False, "error": "O código de pareamento deve ter 6 dígitos."})
+                        return
+                    try:
+                        with urllib.request.urlopen(
+                            f"{FIREBASE_DEFAULT}/cameras_pairing/{pair_code}.json", timeout=10
+                        ) as r:
+                            pdoc = json.loads(r.read().decode("utf-8"))
+                        if not pdoc or not pdoc.get("channel_id") or not pdoc.get("channel_key_b64"):
+                            self._json({"ok": False, "error": "Código de 6 dígitos inválido ou não encontrado."})
+                            return
+                        pair_ch_id = str(pdoc["channel_id"])
+                        pair_ch_key = str(pdoc["channel_key_b64"])
+                        cam_name_final = str(pdoc.get("camera_name") or cam_name_final)
+                    except Exception as exc:
+                        self._json({"ok": False, "error": f"Falha ao validar código na nuvem: {exc}"})
+                        return
+                else:
+                    if "@" not in email:
+                        self._json({"ok": False, "error": "Informe o Código de 6 Dígitos OU um e-mail Google válido."})
+                        return
+                    if len(pwd) < 6:
+                        self._json({"ok": False, "error": "A senha privada do site deve ter pelo menos 6 caracteres."})
+                        return
+                    can_write, reason = engine.verify_can_write_vault(email, pwd)
+                    if not can_write:
+                        self._json({"ok": False, "error": reason})
+                        return
 
                 new_cfg = {
                     "cam_ip": ip,
                     "cam_user": str(body.get("username", "admin")).strip(),
                     "sd_rtsp_url": sd_url,
                     "hd_rtsp_url": hd_url or sd_url,
+                    "pair_channel_id": pair_ch_id,
+                    "pair_channel_key_b64": pair_ch_key,
                     "owner_email": email,
                     "portal_password": pwd,
-                    "camera_name": str(body.get("camera_name", "Minha Câmera")).strip() or "Minha Câmera",
+                    "camera_name": cam_name_final,
                     "drive_folder_url": str(body.get("drive_folder_url", "")).strip(),
                     "stream_token": engine.cfg.get("stream_token") or secrets.token_hex(32),
                     "firebase_url": FIREBASE_DEFAULT,
                 }
                 engine.save_cfg(new_cfg)
                 engine.restart_camera_reader()
-                link = f"{PORTAL_PUBLIC_URL}?email={quote(email)}"
+                link = f"{PORTAL_PUBLIC_URL}?email={quote(email)}" if email else PORTAL_PUBLIC_URL
                 self._json({"ok": True, "portal_link": link})
             else:
                 self.send_error(404)

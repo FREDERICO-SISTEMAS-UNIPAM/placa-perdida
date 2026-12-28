@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Minha Câmera Residencial | Achou Placa</title>
-  <meta name="description" content="Área privada multi-usuário para acesso seguro à câmera residencial e gravações em nuvem no Google Drive." />
+  <meta name="description" content="Cadastre e acesse a câmera da sua casa direto da rua pelo 4G/5G e veja gravações em nuvem no Google Drive." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#070d19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,6 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
 
   <script src="../cloud-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
   <style>
     :root {
       --bg: #070d19;
@@ -44,93 +45,99 @@
     }
     h1, h2, h3, .brand-title { font-family: 'Outfit', sans-serif; }
 
-    /* Topbar */
     .topbar {
       border-bottom: 1px solid var(--border);
-      background: rgba(7, 13, 25, 0.85);
+      background: rgba(7, 13, 25, 0.88);
       backdrop-filter: blur(12px);
       position: sticky; top: 0; z-index: 50;
     }
     .topbar-inner {
-      max-width: 1120px; margin: 0 auto; padding: 14px 18px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      max-width: 1120px; margin: 0 auto; padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex; align-items: center; gap: 10px;
-      text-decoration: none; color: var(--text);
-    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
     .brand-badge {
       width: 38px; height: 38px; border-radius: 11px;
       background: linear-gradient(135deg, var(--primary), #2563eb);
       display: grid; place-items: center; font-size: 1.2rem;
     }
-    .brand-title { font-size: 1.15rem; font-weight: 800; display: block; line-height: 1.1; }
-    .brand-sub { font-size: 0.76rem; color: var(--muted); }
+    .brand-title { font-size: 1.12rem; font-weight: 800; display: block; line-height: 1.1; }
+    .brand-sub { font-size: 0.75rem; color: var(--muted); }
 
-    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .btn {
-      border: none; border-radius: 10px; padding: 10px 14px;
-      font-weight: 600; font-size: 0.86rem; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 13px;
+      font-weight: 600; font-size: 0.85rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       text-decoration: none; transition: all 0.15s ease;
-      color: #fff; background: var(--bg-elevated); border: 1px solid var(--border);
+      color: #fff; background: var(--bg-elevated);
     }
     .btn:hover { transform: translateY(-1px); filter: brightness(1.07); }
+    .btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
     .btn-primary { background: var(--primary); border-color: transparent; color: #042f2e; font-weight: 700; }
     .btn-blue { background: var(--blue); border-color: transparent; }
     .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .btn-active { background: var(--blue); border-color: #60a5fa; color: #fff; }
 
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 60px; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 22px 14px 60px; }
 
-    /* Auth Card */
-    .auth-wrap { max-width: 460px; margin: 28px auto; }
+    .auth-wrap { max-width: 510px; margin: 16px auto; }
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 22px;
+      padding: 20px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
     }
     .tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: #09101f; padding: 5px; border-radius: 12px; margin-bottom: 18px;
+      background: #09101f; padding: 5px; border-radius: 12px; margin-bottom: 16px;
     }
     .tab-btn {
       background: transparent; border: none; color: var(--muted);
-      padding: 10px; border-radius: 9px; font-weight: 600; cursor: pointer; font-size: 0.86rem;
+      padding: 10px 8px; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 0.84rem;
     }
-    .tab-btn.active { background: var(--bg-elevated); color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #042f2e; }
 
     .google-badge {
-      display: inline-flex; align-items: center; gap: 8px;
-      background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #bfdbfe; padding: 6px 12px; border-radius: 999px;
-      font-size: 0.78rem; font-weight: 600; margin-bottom: 12px;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.77rem; font-weight: 700; margin-bottom: 10px;
     }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 0.81rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
     .input-wrap { position: relative; display: flex; align-items: center; }
     .field input, .field select {
-      width: 100%; padding: 12px 14px; border-radius: 10px;
+      width: 100%; padding: 11px 13px; border-radius: 10px;
       background: #09101f; border: 1px solid var(--border);
-      color: var(--text); font-size: 0.95rem; outline: none;
+      color: var(--text); font-size: 0.93rem; outline: none;
     }
-    .field input:focus { border-color: var(--primary); }
+    .field input:focus, .field select:focus { border-color: var(--primary); }
     .eye-btn {
       position: absolute; right: 10px; background: none; border: none;
       color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px;
     }
 
+    .mode-cards { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 13px; }
+    .mode-opt {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: #09101f; border: 1px solid var(--border);
+      padding: 11px 12px; border-radius: 11px; cursor: pointer;
+    }
+    .mode-opt.selected { border-color: var(--primary); background: rgba(16, 185, 129, 0.09); }
+    .mode-opt input { margin-top: 3px; accent-color: var(--primary); }
+    .mode-opt-title { font-weight: 700; font-size: 0.86rem; color: var(--text); display: block; }
+    .mode-opt-desc { font-size: 0.77rem; color: var(--muted); line-height: 1.35; margin-top: 2px; display: block; }
+
     .msg-box {
-      padding: 11px 13px; border-radius: 10px; font-size: 0.85rem;
-      margin-bottom: 14px; display: none; line-height: 1.4;
+      padding: 11px 13px; border-radius: 10px; font-size: 0.84rem;
+      margin-bottom: 14px; display: none; line-height: 1.45;
     }
     .msg-err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
     .msg-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.45); color: #a7f3d0; }
 
-    /* Dashboard */
     .dash-grid { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 20px; }
     @media (max-width: 900px) { .dash-grid { grid-template-columns: 1fr; } }
 
@@ -140,7 +147,7 @@
     }
     .live-pill {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.79rem; font-weight: 700;
     }
     .live-on { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
     .live-cloud { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
@@ -150,25 +157,31 @@
     .player-stage {
       width: 100%; background: #030712; border-radius: 12px;
       overflow: hidden; border: 1px solid var(--border);
-      min-height: 260px; display: flex; align-items: center; justify-content: center;
+      min-height: 270px; display: flex; align-items: center; justify-content: center;
       position: relative;
     }
     .player-stage img, .player-stage video {
       width: 100%; max-height: 74vh; display: block; object-fit: contain;
     }
-    .offline-notice {
-      padding: 28px 20px; text-align: center; max-width: 440px;
+    .offline-notice { padding: 24px 18px; text-align: center; max-width: 470px; width: 100%; }
+    .pair-box {
+      margin-top: 14px; background: rgba(16, 185, 129, 0.09);
+      border: 1px dashed rgba(16, 185, 129, 0.45); border-radius: 12px; padding: 13px;
+      text-align: left;
     }
-    .controls-row {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    .pair-code-digits {
+      font-family: 'Outfit', monospace; font-size: 1.55rem; font-weight: 800;
+      letter-spacing: 4px; color: #6ee7b7; text-align: center;
+      background: #070d19; border-radius: 9px; padding: 8px; margin: 8px 0;
     }
-    .controls-row .btn { flex: 1 1 auto; padding: 9px 11px; font-size: 0.82rem; }
 
-    /* Recordings list */
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .controls-row .btn { flex: 1 1 auto; padding: 9px 11px; font-size: 0.81rem; }
+
     .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
     .chip {
       background: #09101f; border: 1px solid var(--border); color: var(--muted);
-      padding: 6px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+      padding: 6px 11px; border-radius: 999px; font-size: 0.77rem; font-weight: 600; cursor: pointer;
     }
     .chip.active { background: rgba(16, 185, 129, 0.18); border-color: var(--primary); color: #6ee7b7; }
 
@@ -176,25 +189,26 @@
       margin-bottom: 14px; display: none;
       background: #050a15; border: 1px solid var(--primary); border-radius: 12px; padding: 10px;
     }
-    .drive-player-box iframe {
-      width: 100%; height: 270px; border: none; border-radius: 8px; background: #000;
-    }
-    .rec-list {
-      display: flex; flex-direction: column; gap: 8px;
-      max-height: 520px; overflow-y: auto; padding-right: 4px;
-    }
+    .drive-player-box iframe { width: 100%; height: 265px; border: none; border-radius: 8px; background: #000; }
+    .rec-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; padding-right: 4px; }
     .rec-item {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       background: #0a1224; border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
     }
     .rec-meta { display: flex; flex-direction: column; gap: 3px; }
-    .rec-title { font-weight: 700; font-size: 0.88rem; }
-    .rec-sub { font-size: 0.76rem; color: var(--muted); }
+    .rec-title { font-weight: 700; font-size: 0.87rem; }
+    .rec-sub { font-size: 0.75rem; color: var(--muted); }
 
-    .info-banner {
-      margin-top: 18px; background: rgba(59, 130, 246, 0.09);
-      border: 1px solid rgba(59, 130, 246, 0.28); border-radius: 12px;
-      padding: 14px; font-size: 0.83rem; color: #cbd5e1; line-height: 1.5;
+    /* Modal Edição Remota */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.8);
+      backdrop-filter: blur(6px); z-index: 100; display: none;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; max-width: 480px; width: 100%;
+      max-height: 90vh; overflow-y: auto;
     }
   </style>
 </head>
@@ -206,37 +220,38 @@
         <div class="brand-badge">📷</div>
         <div>
           <span class="brand-title">Achou Placa • Câmeras</span>
-          <span class="brand-sub">Monitoramento Residencial Inteligente &amp; Nuvem</span>
+          <span class="brand-sub">Acesse sua Câmera da Rua pelo 4G/5G</span>
         </div>
       </a>
       <div class="top-actions">
-        <span id="userEmailBadge" style="font-size:0.82rem;color:var(--muted);display:none;"></span>
+        <span id="userEmailBadge" style="font-size:0.8rem;color:var(--muted);display:none;"></span>
         <button id="btnInstallPwa" class="btn btn-primary" style="display:none;" onclick="portal.installPwa()">📲 Instalar App</button>
-        <button id="btnChangePwd" class="btn" style="display:none;" onclick="portal.changePasswordPrompt()">🔑 Trocar Senha</button>
-        <a href="../" class="btn">← Voltar ao Site</a>
+        <button id="btnEditCam" class="btn" style="display:none;" onclick="portal.openEditModal()">⚙️ Configurar Câmera</button>
+        <button id="btnChangePwd" class="btn" style="display:none;" onclick="portal.changePasswordPrompt()">🔑 Senha</button>
+        <a href="../" class="btn">← Site</a>
         <button id="btnLogout" class="btn btn-danger" style="display:none;" onclick="portal.logout()">Sair</button>
       </div>
     </div>
   </header>
 
   <div class="container">
-    <!-- ==================== TELA DE LOGIN / CADASTRO MULTI-USUÁRIO ==================== -->
+    <!-- ==================== LOGIN & CADASTRO DIRETO DA RUA (4G/5G) ==================== -->
     <div id="authSection" class="auth-wrap">
       <div class="card">
-        <div class="google-badge">🔒 Criptografia Ponta-a-Ponta (AES-256) por Conta Google</div>
-        <h2 style="margin:0 0 6px 0;font-size:1.35rem;">Acesse a Câmera da Sua Casa</h2>
-        <p style="margin:0 0 18px 0;color:var(--muted);font-size:0.88rem;line-height:1.45;">
-          Cada usuário acessa exclusivamente a própria câmera e as gravações do próprio Google Drive.
+        <div class="google-badge">🏍️ Funciona Direto na Rua pelo 4G/5G • Sem Estar no Wi-Fi de Casa!</div>
+        <h2 style="margin:0 0 6px 0;font-size:1.32rem;">Minha Câmera Residencial</h2>
+        <p style="margin:0 0 16px 0;color:var(--muted);font-size:0.86rem;line-height:1.45;">
+          Cadastre ou acesse a câmera da sua casa agora mesmo pelo celular, de onde estiver.
         </p>
 
         <div class="tabs">
-          <button id="tabLogin" class="tab-btn active" onclick="portal.switchAuthTab('login')">Entrar na Minha Câmera</button>
-          <button id="tabRegister" class="tab-btn" onclick="portal.switchAuthTab('register')">Cadastrar Minha Casa</button>
+          <button id="tabLogin" class="tab-btn active" onclick="portal.switchAuthTab('login')">Já Tenho Conta</button>
+          <button id="tabRegister" class="tab-btn" onclick="portal.switchAuthTab('register')">➕ Cadastrar Minha Câmera</button>
         </div>
 
         <div id="authMsg" class="msg-box"></div>
 
-        <!-- Formulário Login -->
+        <!-- ABA 1: LOGIN -->
         <form id="loginForm" onsubmit="event.preventDefault(); portal.handleLogin();">
           <div class="field">
             <label for="loginEmail">E-mail da sua Conta Google</label>
@@ -245,95 +260,136 @@
           <div class="field">
             <label for="loginPassword">Senha Exclusiva da Câmera (não é a senha do seu Gmail)</label>
             <div class="input-wrap">
-              <input id="loginPassword" type="password" placeholder="Ex: Cam-XXXXXXXX (enviada no WhatsApp)" autocomplete="current-password" required />
+              <input id="loginPassword" type="password" placeholder="Sua senha cadastrada aqui no painel" autocomplete="current-password" required />
               <button type="button" class="eye-btn" onclick="portal.togglePass('loginPassword')" title="Mostrar senha">👁️</button>
             </div>
           </div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--muted);margin-bottom:16px;cursor:pointer;">
-            <input id="rememberMe" type="checkbox" checked /> Manter conectado neste aparelho
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--muted);margin-bottom:15px;cursor:pointer;">
+            <input id="rememberMe" type="checkbox" checked /> Manter conectado neste celular
           </label>
           <button id="btnLoginSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.95rem;">
             Entrar e Ver Minha Câmera →
           </button>
         </form>
 
-        <!-- Formulário Cadastro de Novo Usuário (Com Instalador Automático Nativo .exe / .deb + Detecção de Sistema) -->
-        <div id="registerForm" style="display:none;">
-          <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);border-radius:12px;padding:14px;margin-bottom:14px;">
-            <div style="font-weight:800;font-size:0.95rem;color:#6ee7b7;margin-bottom:6px;">
-              ✨ Conecte a Câmera do seu Wi-Fi Automaticamente (Sem configurar roteador!)
+        <!-- ABA 2: CADASTRO IMEDIATO PELO CELULAR NA RUA (SEM PRECISAR ESTAR EM CASA!) -->
+        <form id="registerForm" style="display:none;" onsubmit="event.preventDefault(); portal.handleStreetRegister();">
+          <div class="field">
+            <label for="regEmail">1. Seu E-mail Google (@gmail.com)</label>
+            <input id="regEmail" type="email" placeholder="seuemail@gmail.com" required />
+          </div>
+          <div class="field">
+            <label for="regPassword">2. Crie uma Senha para Acessar sua Câmera</label>
+            <div class="input-wrap">
+              <input id="regPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+              <button type="button" class="eye-btn" onclick="portal.togglePass('regPassword')">👁️</button>
             </div>
-            <ol style="margin:0 0 12px 18px;padding:0;font-size:0.82rem;color:#cbd5e1;line-height:1.55;">
-              <li>Baixe e instale o <b>Conector Achou Placa</b> em um PC/notebook (ou mini-box) ligado no <b>mesmo Wi-Fi da sua câmera</b>;</li>
-              <li>Ele <b>encontra sua câmera sozinho</b> (Leboss/iCSee, Intelbras, Tapo, Hikvision, Yoosee, V380);</li>
-              <li>Digite seu <b>E-mail Google</b> e crie sua senha no assistente — depois é só entrar aqui pelo celular de qualquer lugar!</li>
-            </ol>
+          </div>
+          <div class="field">
+            <label for="regCamName">3. Nome da Câmera</label>
+            <input id="regCamName" type="text" placeholder="Ex: Portão de Casa / Garagem" value="Câmera de Casa" required />
+          </div>
 
-            <!-- Aviso inteligente quando aberto no celular Android / iPhone -->
-            <div id="mobileSetupNotice" style="display:none;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.4);border-radius:10px;padding:12px;margin-bottom:10px;font-size:0.82rem;line-height:1.5;color:#dbeafe;">
-              📱 <b>Você está no celular (Android / iPhone)!</b><br/>
-              • Para <b>assistir à sua câmera</b> de qualquer lugar no celular, basta usar a aba <b>"Entrar na Minha Câmera"</b>.<br/>
-              • Já o <b>Conector Inicial</b> precisa ser instalado em um aparelho que <b>fique no Wi-Fi da sua casa</b> (PC Windows/Linux ou Mini-Box), pois quando você sai de casa com o celular no bolso, ele sai do Wi-Fi da câmera!
-              <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;padding:11px;" onclick="portal.shareInstallerToPc()">
-                📤 Enviar Link do Instalador para o PC da Casa
-              </button>
-            </div>
-
-            <!-- Botão Principal (ajustado automaticamente conforme Windows, Linux ou Celular do visitante!) -->
-            <div id="installerButtonsBox">
-              <a id="btnDownloadWin" href="downloads/Conector-AchouPlaca-Windows.exe" download class="btn btn-primary" style="width:100%;padding:13px;font-size:0.93rem;margin-bottom:8px;">
-                🪟 Baixar Instalador Automático — Windows 10 / 11 (.exe)
-              </a>
-
-              <div id="linuxRow" style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a id="btnDownloadDeb" href="downloads/Conector-AchouPlaca-Linux.deb" download class="btn btn-blue" style="flex:1;padding:11px;font-size:0.84rem;">
-                  🐧 Baixar Aplicativo Linux (.deb)
-                </a>
-                <button type="button" class="btn" style="flex:1;padding:11px;font-size:0.82rem;" onclick="navigator.clipboard.writeText('curl -fsSL https://www.achouplaca.com.br/cameras/downloads/instalar-conector-linux.sh | bash');portal.showAuthMsg('Comando copiado! Abra o Terminal, cole (Ctrl+Shift+V) e aperte Enter.','ok');">
-                  📋 Copiar Comando Rápido (Terminal)
-                </button>
+          <label style="display:block;font-size:0.81rem;color:var(--muted);margin-bottom:7px;font-weight:600;">
+            4. Como é a câmera instalada lá na sua casa?
+          </label>
+          <div class="mode-cards">
+            <label class="mode-opt selected" id="optCardP2p" onclick="portal.selectRegMode('p2p')">
+              <input type="radio" name="regCamMode" value="p2p" checked />
+              <div>
+                <span class="mode-opt-title">📱 Câmera Wi-Fi de Aplicativo (iCSee, Leboss, Yoosee, Tapo, Mibo, V380)</span>
+                <span class="mode-opt-desc">Cadastre agora na rua! Abre via Nuvem 4G do app e gera código de 6 dígitos caso alguém em casa queira parear no navegador.</span>
               </div>
+            </label>
+            <label class="mode-opt" id="optCardDdns" onclick="portal.selectRegMode('ddns')">
+              <input type="radio" name="regCamMode" value="ddns" />
+              <div>
+                <span class="mode-opt-title">🌐 Câmera / DVR com DDNS, IP Externo ou Link (.m3u8 / RTSP)</span>
+                <span class="mode-opt-desc">Assista ao vivo direto aqui na tela pelo 4G agora mesmo sem precisar de computador em casa!</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- Sub-opções Modo App Wi-Fi P2P -->
+          <div id="subFormP2p">
+            <div class="field">
+              <label for="regP2pApp">Qual aplicativo essa câmera usa no celular?</label>
+              <select id="regP2pApp">
+                <option value="icsee">iCSee / XMEye (Leboss, Jortan, Câmera Lente Dupla)</option>
+                <option value="yoosee">Yoosee (Câmeras Wi-Fi / Lâmpada / Robô)</option>
+                <option value="mibo">Intelbras Mibo / Mibo Smart / ISIC Lite</option>
+                <option value="tapo">TP-Link Tapo (C200, C310, C500)</option>
+                <option value="v380">V380 / V380 Pro</option>
+                <option value="smartlife">Positivo / Tuya / Smart Life / Ekaza / Multilaser</option>
+                <option value="hikconnect">Hikvision / Hik-Connect / HiLook</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="regSerial">ID / Número de Série da Câmera (opcional — fica salvo no seu cofre)</label>
+              <input id="regSerial" type="text" placeholder="Opcional (ex: código Cloud ID do app)" />
             </div>
           </div>
 
-          <details style="font-size:0.82rem;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;">
-            <summary style="cursor:pointer;font-weight:600;color:var(--text);">Configuração Manual Avançada (se você já possui URL de túnel própria)</summary>
-            <form style="margin-top:12px;" onsubmit="event.preventDefault(); portal.handleRegister();">
-              <div class="field">
-                <label for="regEmail">Seu E-mail Google (@gmail.com)</label>
-                <input id="regEmail" type="email" placeholder="voce@gmail.com" required />
+          <!-- Sub-opções Modo DDNS / IP Externo / RTSP / HLS Direto da Rua -->
+          <div id="subFormDdns" style="display:none;background:#080f1e;border:1px solid var(--border);border-radius:11px;padding:12px;margin-bottom:13px;">
+            <div class="field">
+              <label for="regBrand">Marca da Câmera / DVR</label>
+              <select id="regBrand">
+                <option value="intelbras_dahua">Intelbras / Dahua (DDNS Intelbras ou IP)</option>
+                <option value="leboss_icsee">Leboss / iCSee / XMEye</option>
+                <option value="hikvision">Hikvision / HiLook</option>
+                <option value="tplink_tapo">TP-Link Tapo</option>
+                <option value="yoosee">Yoosee</option>
+                <option value="hls_direct">Link Direto Web (.m3u8 HLS ou MJPEG HTTP)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="regHost">Endereço Externo (DDNS / IP Público da Casa) ou Link Completo</label>
+              <input id="regHost" type="text" placeholder="Ex: meudvr.ddns-intelbras.com.br ou https://.../live.m3u8" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 0.7fr;gap:8px;margin-bottom:10px;">
+              <div>
+                <label style="font-size:0.76rem;color:var(--muted);">Usuário</label>
+                <input id="regCamUser" type="text" value="admin" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
               </div>
-              <div class="field">
-                <label for="regPassword">Crie uma Senha Privada para sua Câmera</label>
-                <div class="input-wrap">
-                  <input id="regPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required />
-                  <button type="button" class="eye-btn" onclick="portal.togglePass('regPassword')">👁️</button>
-                </div>
+              <div>
+                <label style="font-size:0.76rem;color:var(--muted);">Senha da Câmera</label>
+                <input id="regCamPass" type="password" placeholder="Senha" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
               </div>
-              <div class="field">
-                <label for="regCamName">Nome da Câmera / Local</label>
-                <input id="regCamName" type="text" placeholder="Ex: Câmera Garagem / Varanda" required />
+              <div>
+                <label style="font-size:0.76rem;color:var(--muted);">Porta RTSP</label>
+                <input id="regCamPort" type="number" value="554" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
               </div>
-              <div class="field">
-                <label for="regDriveUrl">Link da Pasta no seu Google Drive (opcional)</label>
-                <input id="regDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
-              </div>
-              <div class="field">
-                <label for="regTunnelUrl">URL HTTPS do Gateway / Cloudflare Tunnel da sua Câmera (opcional)</label>
-                <input id="regTunnelUrl" type="url" placeholder="https://sua-camera.trycloudflare.com" />
-              </div>
-              <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-size:0.9rem;">
-                Criar Meu Cofre Criptografado Manualmente
-              </button>
-            </form>
+            </div>
+            <button id="btnTestRemote" type="button" class="btn btn-blue" style="width:100%;padding:9px;font-size:0.82rem;" onclick="portal.testRemoteDdns('reg')">
+              ▶ Testar Conexão Remota pelo 4G Agora
+            </button>
+            <img id="regRemotePreview" alt="Prévia remota" style="width:100%;border-radius:8px;margin-top:8px;display:none;" />
+          </div>
+
+          <div class="field">
+            <label for="regDriveUrl">Pasta de Gravações no Google Drive (opcional)</label>
+            <input id="regDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+          </div>
+
+          <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:0.96rem;">
+            🚀 Criar Minha Conta Agora (Mesmo Fora de Casa) →
+          </button>
+
+          <details style="margin-top:14px;font-size:0.8rem;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;">
+            <summary style="cursor:pointer;font-weight:600;">Está em casa no computador agora? Baixar Conector PC (.exe / .deb)</summary>
+            <div id="installerButtonsBox" style="margin-top:10px;display:flex;flex-direction:column;gap:7px;">
+              <a id="btnDownloadWin" href="downloads/Conector-AchouPlaca-Windows.exe" download class="btn">🪟 Conector Automático Windows (.exe)</a>
+              <a id="btnDownloadDeb" href="downloads/Conector-AchouPlaca-Linux.deb" download class="btn">🐧 Conector Automático Linux (.deb)</a>
+            </div>
           </details>
-        </div>
+        </form>
       </div>
     </div>
 
     <!-- ==================== PAINEL AUTENTICADO DA CÂMERA ==================== -->
     <div id="dashboardSection" style="display:none;">
-      <div id="dashToast" class="msg-box msg-ok" style="max-width:600px;margin:0 auto 16px;"></div>
+      <div id="dashToast" class="msg-box msg-ok" style="max-width:620px;margin:0 auto 14px;"></div>
 
       <div class="dash-grid">
         <!-- Coluna Esquerda: Vídeo Ao Vivo -->
@@ -341,7 +397,7 @@
           <div class="status-bar">
             <div>
               <h2 id="camTitle" style="margin:0;font-size:1.2rem;">Minha Câmera</h2>
-              <div id="lastDetText" style="font-size:0.8rem;color:var(--muted);margin-top:2px;">Verificando conexão ao vivo...</div>
+              <div id="lastDetText" style="font-size:0.8rem;color:var(--muted);margin-top:2px;">Conectando...</div>
             </div>
             <div id="liveBadge" class="live-pill live-cloud">
               <span class="dot"></span>
@@ -352,18 +408,51 @@
           <div class="player-stage" id="playerStage">
             <img id="liveImg" alt="Transmissão ao vivo da câmera" style="display:none;" />
             <video id="liveVideo" playsinline controls autoplay style="display:none;"></video>
+
+            <!-- Painel Inteligente para Motoboy na Rua (Nuvem P2P 4G + Pareamento Remoto por Código!) -->
             <div id="offlineBox" class="offline-notice" style="display:none;">
-              <div style="font-size:2.2rem;margin-bottom:8px;">☁️</div>
-              <h3 style="margin:0 0 8px 0;font-size:1.05rem;">Modo Nuvem 24h Ativo</h3>
-              <p style="margin:0;color:var(--muted);font-size:0.85rem;line-height:1.5;">
-                O transmissor local da sua casa está desligado ou reconectando no momento, mas <b>todas as suas gravações de movimento salvas no Google Drive estão disponíveis ao lado 24h/dia!</b>
-              </p>
-              <button class="btn btn-blue" style="margin-top:14px;" onclick="portal.reconnectLive()">🔄 Tentar Reconectar Ao Vivo</button>
+              <div id="p2pQuickLaunchBox" style="display:none;margin-bottom:14px;">
+                <div style="font-size:1.9rem;margin-bottom:6px;">📡</div>
+                <h3 style="margin:0 0 6px 0;font-size:1.08rem;">Acesso Direto pela Rua (4G / 5G)</h3>
+                <p style="margin:0 0 12px 0;color:var(--muted);font-size:0.83rem;line-height:1.45;">
+                  Sua câmera está cadastrada! Toque abaixo para abrir a transmissão P2P 4G direto da nuvem da câmera no seu celular:
+                </p>
+                <button id="btnOpenP2pApp" class="btn btn-primary" style="width:100%;padding:13px;font-size:0.94rem;" onclick="portal.launchP2pApp()">
+                  📱 Abrir Câmera Ao Vivo no 4G Agora
+                </button>
+              </div>
+
+              <div id="genericOfflineHeader">
+                <h3 style="margin:0 0 6px 0;font-size:1.02rem;">Quer assistir direto aqui dentro do navegador?</h3>
+                <p style="margin:0;color:var(--muted);font-size:0.81rem;line-height:1.45;">
+                  Você pode informar o <b>DDNS / IP Externo</b> da câmera em <i>⚙️ Configurar Câmera</i> (sem precisar de PC em casa!) <b>OU</b> enviar seu código abaixo para alguém em casa clicar 1 vez no computador:
+                </p>
+              </div>
+
+              <!-- Código de Pareamento Remoto de 6 Dígitos -->
+              <div id="remotePairCard" class="pair-box" style="display:none;">
+                <div style="font-size:0.78rem;font-weight:700;color:#a7f3d0;text-align:center;">
+                  🔗 CÓDIGO DE PAREAMENTO REMOTO (SEM DIGITAR SENHA EM CASA)
+                </div>
+                <div id="pairCodeDisplay" class="pair-code-digits">--- ---</div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                  <button class="btn btn-primary" style="flex:1;padding:9px;font-size:0.79rem;" onclick="portal.sharePairCodeWhatsApp()">
+                    📲 Mandar p/ Quem Está em Casa (WhatsApp)
+                  </button>
+                  <button class="btn" style="padding:9px;font-size:0.79rem;" onclick="portal.openEditModal()">
+                    🌐 Usar DDNS / Link
+                  </button>
+                </div>
+              </div>
+
+              <button class="btn btn-blue" style="margin-top:12px;width:100%;" onclick="portal.reconnectLive()">
+                🔄 Verificar Conexão Ao Vivo
+              </button>
             </div>
           </div>
 
-          <!-- Botões de modo de visualização ao vivo -->
-          <div class="controls-row" id="liveControlsRow">
+          <!-- Botões de modo ao vivo (exibidos quando há stream web direto ativo) -->
+          <div class="controls-row" id="liveControlsRow" style="display:none;">
             <button id="btnModeMjpeg" class="btn btn-active" onclick="portal.setLiveMode('mjpeg')">📡 Ao Vivo Fluido</button>
             <button id="btnModeAudio" class="btn" onclick="portal.setLiveMode('audio')">🔊 Vídeo + Áudio</button>
             <button id="btnModeHd" class="btn" onclick="portal.setLiveMode('hd')">🔍 Foto 2K Ultra-HD</button>
@@ -371,18 +460,14 @@
             <button class="btn" onclick="portal.goFullscreen()">⛶ Tela Cheia</button>
           </div>
 
-          <!-- Comandos remotos de gravação e definição -->
-          <div class="controls-row" id="remoteActionsRow" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <!-- Comandos remotos do gateway -->
+          <div class="controls-row" id="remoteActionsRow" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
             <button class="btn btn-primary" onclick="portal.triggerRemoteRecord()">⏺️ Gravar 10s no Drive Agora</button>
             <select id="remoteQualitySelect" class="btn" style="background:#09101f;color:var(--text);" onchange="portal.changeRemoteQuality(this.value)">
               <option value="hd">Gravação: Alta 2K (2304x2592)</option>
               <option value="md">Gravação: Média HD (1280x1440)</option>
               <option value="sd">Gravação: Econômica (640x720)</option>
             </select>
-          </div>
-
-          <div class="info-banner">
-            <b>💡 Acesso sem o PC ligado:</b> Suas gravações de movimento (pessoas e animais, ignorando folhas da árvore) ficam salvas direto na nuvem do seu <b>Google Drive</b> e abrem aqui 24h por dia mesmo com seu computador desligado. Para manter também o <i>Ao Vivo</i> 24h com o PC principal desligado, basta rodar esta mesma ponte em um mini-box Wi-Fi de 3W (Orange Pi / Raspberry Pi / TV Box Linux) junto ao roteador.
           </div>
         </div>
 
@@ -391,7 +476,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <h2 style="margin:0;font-size:1.15rem;">☁️ Gravações no Google Drive</h2>
-              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Disponíveis 24h mesmo com o PC de casa desligado</div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Disponíveis 24h na rua mesmo com PC desligado</div>
             </div>
             <a id="btnDriveFolder" href="https://drive.google.com" target="_blank" rel="noopener" class="btn btn-primary" style="padding:8px 12px;font-size:0.8rem;">
               Abrir Pasta no Drive ↗
@@ -405,7 +490,6 @@
             <button class="chip" data-filter="outros" onclick="portal.setFilter('outros', this)">🎬 Testes / Remotos</button>
           </div>
 
-          <!-- Player embutido do Google Drive -->
           <div id="drivePlayerBox" class="drive-player-box">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;">
               <span id="drivePlayingTitle" style="font-size:0.82rem;font-weight:700;color:#6ee7b7;">Reproduzindo gravação</span>
@@ -417,16 +501,111 @@
             <iframe id="driveIframe" allow="autoplay; fullscreen"></iframe>
           </div>
 
-          <div id="recordingsList" class="rec-list">
-            <div style="color:var(--muted);font-size:0.85rem;padding:16px 0;">Carregando histórico de gravações...</div>
-          </div>
+          <div id="recordingsList" class="rec-list"></div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- ==================== MODAL EDITAR CÂMERA REMOTAMENTE DA RUA ==================== -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:1.12rem;">⚙️ Configurar Câmera Remotamente</h3>
+        <button class="btn" style="padding:5px 10px;" onclick="portal.closeEditModal()">✕</button>
+      </div>
+      <div class="field">
+        <label>Nome da Câmera</label>
+        <input id="editCamName" type="text" />
+      </div>
+      <div class="field">
+        <label>Aplicativo P2P no Celular (para botão rápido 4G)</label>
+        <select id="editP2pApp">
+          <option value="">Nenhum</option>
+          <option value="icsee">iCSee / XMEye (Leboss, Jortan)</option>
+          <option value="yoosee">Yoosee</option>
+          <option value="mibo">Intelbras Mibo / ISIC</option>
+          <option value="tapo">TP-Link Tapo</option>
+          <option value="v380">V380 / V380 Pro</option>
+          <option value="smartlife">Positivo / Tuya / Smart Life</option>
+          <option value="hikconnect">Hikvision / Hik-Connect</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>DDNS / IP Externo / Link Direto (.m3u8 ou rtsp://) — Sem PC em casa!</label>
+        <input id="editRemoteHost" type="text" placeholder="Ex: meudvr.ddns-intelbras.com.br ou https://.../live.m3u8" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 0.7fr;gap:8px;margin-bottom:12px;">
+        <div>
+          <label style="font-size:0.76rem;color:var(--muted);">Usuário Câmera</label>
+          <input id="editCamUser" type="text" value="admin" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;color:var(--muted);">Senha Câmera</label>
+          <input id="editCamPass" type="password" placeholder="Senha" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;color:var(--muted);">Porta</label>
+          <input id="editCamPort" type="number" value="554" style="padding:9px;border-radius:8px;background:#09101f;border:1px solid var(--border);color:#fff;width:100%;" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Link da Pasta Google Drive</label>
+        <input id="editDriveUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:12px;" onclick="portal.saveEditedCamera()">
+        💾 Salvar Configurações na Nuvem
+      </button>
+    </div>
+  </div>
+
   <script>
     const SESSION_STORAGE_KEY = 'achouplaca_cam_session_v1';
+
+    const P2P_APPS = {
+      icsee: {
+        name: 'iCSee / XMEye',
+        androidPkg: 'com.xm.csee',
+        iosUrl: 'https://apps.apple.com/br/app/icsee/id1130153523',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.xm.csee'
+      },
+      yoosee: {
+        name: 'Yoosee',
+        androidPkg: 'com.yoosee',
+        iosUrl: 'https://apps.apple.com/br/app/yoosee/id981863450',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.yoosee'
+      },
+      mibo: {
+        name: 'Intelbras Mibo',
+        androidPkg: 'br.com.intelbras.mibocam',
+        iosUrl: 'https://apps.apple.com/br/app/mibo-cam/id1514394916',
+        playUrl: 'https://play.google.com/store/apps/details?id=br.com.intelbras.mibocam'
+      },
+      tapo: {
+        name: 'TP-Link Tapo',
+        androidPkg: 'com.tplink.iot',
+        iosUrl: 'https://apps.apple.com/br/app/tp-link-tapo/id1472718009',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.tplink.iot'
+      },
+      v380: {
+        name: 'V380 Pro',
+        androidPkg: 'com.macrovideo.v380pro',
+        iosUrl: 'https://apps.apple.com/br/app/v380-pro/id1388988209',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.macrovideo.v380pro'
+      },
+      smartlife: {
+        name: 'Smart Life / Positivo',
+        androidPkg: 'com.tuya.smartlife',
+        iosUrl: 'https://apps.apple.com/br/app/smart-life-smart-living/id1115101477',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.tuya.smartlife'
+      },
+      hikconnect: {
+        name: 'Hik-Connect',
+        androidPkg: 'com.connect.enduser',
+        iosUrl: 'https://apps.apple.com/br/app/hik-connect-for-end-user/id1087803190',
+        playUrl: 'https://play.google.com/store/apps/details?id=com.connect.enduser'
+      }
+    };
 
     function getFirebaseBase() {
       if (window.CLOUD_CONFIG && window.CLOUD_CONFIG.firebaseUrl) {
@@ -449,6 +628,15 @@
       return btoa(bin);
     }
 
+    function toUrlSafeB64(str) {
+      return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function randomHex(byteLen) {
+      const arr = crypto.getRandomValues(new Uint8Array(byteLen));
+      return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
     async function sha256Hex(str) {
       const data = new TextEncoder().encode(str);
       const digest = await crypto.subtle.digest('SHA-256', data);
@@ -469,11 +657,14 @@
 
     async function decryptVaultDoc(email, password, doc) {
       const norm = email.trim().toLowerCase();
-      const salt = b64ToBytes(doc.salt_b64);
-      const iv = b64ToBytes(doc.iv_b64);
-      const ct = b64ToBytes(doc.ct_b64);
-      const key = await deriveAesKey(norm, password, salt);
-      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+      const key = await deriveAesKey(norm, password, b64ToBytes(doc.salt_b64));
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv_b64) }, key, b64ToBytes(doc.ct_b64));
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    async function decryptPairedChannelDoc(rawKeyB64, doc) {
+      const key = await crypto.subtle.importKey('raw', b64ToBytes(rawKeyB64), { name: 'AES-GCM' }, false, ['decrypt']);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv_b64) }, key, b64ToBytes(doc.ct_b64));
       return JSON.parse(new TextDecoder().decode(plainBuf));
     }
 
@@ -496,12 +687,16 @@
     const portal = {
       vault: null,
       creds: null,
+      regMode: 'p2p',
+      testedRemoteRtsp: '',
+      publicRelayUrl: '',
       liveOnline: false,
+      liveSourceType: 'none', // 'gateway' | 'relay_rtsp' | 'direct_hls' | 'direct_mjpeg'
       liveMode: 'mjpeg',
       showZones: false,
       activeFilter: 'all',
       pollTimer: null,
-
+      hlsPlayer: null,
       deferredPwaPrompt: null,
 
       init() {
@@ -512,38 +707,12 @@
           if (b) b.style.display = 'inline-flex';
         });
 
-        // Detecta automaticamente Celular (Android/iOS), Linux ou Windows!
-        const ua = (navigator.userAgent || '').toLowerCase();
-        const isMobile = /android|iphone|ipad|ipod/.test(ua);
-        if (isMobile) {
-          const mobNotice = document.getElementById('mobileSetupNotice');
-          const winBtn = document.getElementById('btnDownloadWin');
-          if (mobNotice) mobNotice.style.display = 'block';
-          if (winBtn) {
-            winBtn.className = 'btn';
-            winBtn.style.cssText = 'width:100%;padding:10px;font-size:0.82rem;margin-bottom:8px;';
-            winBtn.textContent = '🪟 Baixar p/ PC Windows (.exe)';
-          }
-        } else if (ua.includes('linux')) {
-          const box = document.getElementById('installerButtonsBox');
-          const winBtn = document.getElementById('btnDownloadWin');
-          const debBtn = document.getElementById('btnDownloadDeb');
-          const linuxRow = document.getElementById('linuxRow');
-          if (box && winBtn && debBtn && linuxRow) {
-            debBtn.className = 'btn btn-primary';
-            debBtn.style.cssText = 'width:100%;padding:13px;font-size:0.93rem;margin-bottom:8px;';
-            debBtn.textContent = '🐧 Baixar Instalador Automático — Linux Ubuntu/Lubuntu/Mint (.deb)';
-            winBtn.className = 'btn';
-            winBtn.style.cssText = 'flex:1;padding:10px;font-size:0.82rem;margin-bottom:0;';
-            winBtn.textContent = '🪟 Baixar p/ Windows (.exe)';
-            box.insertBefore(debBtn, box.firstChild);
-            linuxRow.appendChild(winBtn);
-          }
-        }
-
         const params = new URLSearchParams(window.location.search);
         const preEmail = params.get('email');
         if (preEmail) document.getElementById('loginEmail').value = preEmail;
+        if (params.get('tab') === 'cadastrar') this.switchAuthTab('register');
+
+        this.fetchPublicRelayUrl();
 
         try {
           const saved = localStorage.getItem(SESSION_STORAGE_KEY) || sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -558,25 +727,20 @@
         } catch (e) {}
       },
 
+      async fetchPublicRelayUrl() {
+        try {
+          const r = await fetch(`${getFirebaseBase()}/cameras_public_relay.json?t=${Date.now()}`);
+          const d = await r.json();
+          if (d && d.relay_url) this.publicRelayUrl = d.relay_url.replace(/\/+$/, '');
+        } catch (e) {}
+      },
+
       async installPwa() {
         if (!this.deferredPwaPrompt) return;
         this.deferredPwaPrompt.prompt();
         await this.deferredPwaPrompt.userChoice;
         this.deferredPwaPrompt = null;
         document.getElementById('btnInstallPwa').style.display = 'none';
-      },
-
-      async shareInstallerToPc() {
-        const shareUrl = 'https://www.achouplaca.com.br/cameras/';
-        const shareText = 'Abra este link no computador de casa (aba "Cadastrar Minha Casa") para conectar a câmera do Wi-Fi: ' + shareUrl;
-        if (navigator.share) {
-          try {
-            await navigator.share({ title: 'Conector Achou Placa Câmeras', text: shareText, url: shareUrl });
-            return;
-          } catch (e) {}
-        }
-        await navigator.clipboard.writeText(shareUrl);
-        this.showAuthMsg('Link copiado! Envie para o seu WhatsApp Web ou e-mail para abrir no computador de casa.', 'ok');
       },
 
       switchAuthTab(tab) {
@@ -586,6 +750,14 @@
         document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
         document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
         this.showAuthMsg('', '');
+      },
+
+      selectRegMode(mode) {
+        this.regMode = mode;
+        document.getElementById('optCardP2p').classList.toggle('selected', mode === 'p2p');
+        document.getElementById('optCardDdns').classList.toggle('selected', mode === 'ddns');
+        document.getElementById('subFormP2p').style.display = mode === 'p2p' ? 'block' : 'none';
+        document.getElementById('subFormDdns').style.display = mode === 'ddns' ? 'block' : 'none';
       },
 
       togglePass(id) {
@@ -605,7 +777,160 @@
         const box = document.getElementById('dashToast');
         box.textContent = text;
         box.style.display = 'block';
-        setTimeout(() => { box.style.display = 'none'; }, 3800);
+        setTimeout(() => { box.style.display = 'none'; }, 4200);
+      },
+
+      async testRemoteDdns() {
+        await this.fetchPublicRelayUrl();
+        const hostVal = document.getElementById('regHost').value.trim();
+        const brand = document.getElementById('regBrand').value;
+        if (!hostVal) {
+          this.showAuthMsg('Digite o endereço DDNS, IP externo ou link .m3u8 da câmera.', 'err');
+          return;
+        }
+        if (hostVal.startsWith('http://') || hostVal.startsWith('https://')) {
+          this.testedRemoteRtsp = hostVal;
+          this.showAuthMsg('✅ Link Web direto (.m3u8 / HTTP) validado! Conclua o cadastro abaixo.', 'ok');
+          return;
+        }
+        if (!this.publicRelayUrl) {
+          this.showAuthMsg('Servidor Relay em manutenção; você pode concluir o cadastro mesmo assim.', 'err');
+          return;
+        }
+        const btn = document.getElementById('btnTestRemote');
+        btn.disabled = true;
+        btn.textContent = 'Testando câmera remotamente via 4G...';
+        try {
+          const isFullRtsp = hostVal.startsWith('rtsp://') || hostVal.startsWith('rtsps://');
+          const r = await fetch(`${this.publicRelayUrl}/api/public-relay/test`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              brand,
+              host: isFullRtsp ? '' : hostVal,
+              port: parseInt(document.getElementById('regCamPort').value || '554', 10),
+              username: document.getElementById('regCamUser').value,
+              password: document.getElementById('regCamPass').value,
+              custom_url: isFullRtsp ? hostVal : ''
+            })
+          });
+          const d = await r.json();
+          if (d.ok) {
+            this.testedRemoteRtsp = d.resolved_rtsp_url;
+            const prev = document.getElementById('regRemotePreview');
+            prev.src = 'data:image/jpeg;base64,' + d.preview_b64;
+            prev.style.display = 'block';
+            this.showAuthMsg('✅ Câmera conectada direto da rua sem PC em casa! Clique em Criar Minha Conta abaixo.', 'ok');
+          } else {
+            this.showAuthMsg('❌ ' + (d.error || 'Não foi possível alcançar esse DDNS/IP.'), 'err');
+          }
+        } catch (err) {
+          this.showAuthMsg('Falha no teste remoto: ' + err.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '▶ Testar Conexão Remota pelo 4G Agora';
+        }
+      },
+
+      buildRtspFromInputs(brand, hostVal, port, user, pass) {
+        if (!hostVal) return '';
+        if (/^(rtsp|rtsps|http|https):\/\//i.test(hostVal)) return hostVal;
+        const u = encodeURIComponent(user || 'admin');
+        const p = encodeURIComponent(pass || '');
+        const auth = `${u}:${p}@`;
+        if (brand === 'leboss_icsee') {
+          return `rtsp://${hostVal}:${port}/user=${user || 'admin'}&password=${pass || ''}&channel=1&stream=1.sdp?`;
+        }
+        if (brand === 'hikvision') return `rtsp://${auth}${hostVal}:${port}/Streaming/Channels/102`;
+        if (brand === 'tplink_tapo') return `rtsp://${auth}${hostVal}:${port}/stream2`;
+        if (brand === 'yoosee') return `rtsp://${auth}${hostVal}:${port}/onvif2`;
+        return `rtsp://${auth}${hostVal}:${port}/cam/realmonitor?channel=1&subtype=1`;
+      },
+
+      async handleStreetRegister() {
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+        const camName = document.getElementById('regCamName').value.trim() || 'Câmera de Casa';
+        const driveUrl = document.getElementById('regDriveUrl').value.trim();
+
+        const btn = document.getElementById('btnRegSubmit');
+        btn.disabled = true;
+        this.showAuthMsg('', '');
+
+        try {
+          const vaultKey = await sha256Hex(`achouplaca-cam-v1:${email}`);
+          const checkRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`);
+          const existing = await checkRes.json();
+          if (existing && existing.ct_b64) {
+            this.showAuthMsg('Este e-mail Google já possui conta! Use a aba "Já Tenho Conta" para entrar.', 'err');
+            return;
+          }
+
+          // Gera canal criptografado + Código de 6 dígitos para pareamento remoto sem senha!
+          const pairCode = String(Math.floor(100000 + Math.random() * 900000));
+          const pairChannelId = randomHex(16);
+          const pairChannelKeyB64 = bytesToB64(crypto.getRandomValues(new Uint8Array(32)));
+
+          await fetch(`${getFirebaseBase()}/cameras_pairing/${pairCode}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              channel_id: pairChannelId,
+              channel_key_b64: pairChannelKeyB64,
+              camera_name: camName,
+              created_at: new Date().toISOString()
+            })
+          });
+
+          let remoteUrl = '';
+          let p2pApp = '';
+          if (this.regMode === 'ddns') {
+            const hostVal = document.getElementById('regHost').value.trim();
+            remoteUrl = this.testedRemoteRtsp || this.buildRtspFromInputs(
+              document.getElementById('regBrand').value,
+              hostVal,
+              parseInt(document.getElementById('regCamPort').value || '554', 10),
+              document.getElementById('regCamUser').value,
+              document.getElementById('regCamPass').value
+            );
+          } else {
+            p2pApp = document.getElementById('regP2pApp').value;
+          }
+
+          const payload = {
+            owner_email: email,
+            camera_name: camName,
+            p2p_app: p2pApp,
+            camera_serial: document.getElementById('regSerial').value.trim(),
+            remote_stream_url: remoteUrl,
+            pair_code: pairCode,
+            pair_channel_id: pairChannelId,
+            pair_channel_key_b64: pairChannelKeyB64,
+            tunnel_url: '',
+            stream_token: '',
+            drive_folder_url: driveUrl || 'https://drive.google.com',
+            recordings: [],
+            heartbeat_epoch: Math.floor(Date.now() / 1000)
+          };
+
+          const encDoc = await encryptVaultDoc(email, password, payload);
+          const putRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(encDoc)
+          });
+          if (!putRes.ok) throw new Error('Falha ao salvar seu cadastro na nuvem.');
+
+          this.creds = { email, password, vaultKey };
+          this.vault = payload;
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email, password }));
+          this.enterDashboard();
+          this.showToast('🎉 Câmera cadastrada com sucesso direto pelo celular!');
+        } catch (err) {
+          this.showAuthMsg('Erro no cadastro: ' + err.message, 'err');
+        } finally {
+          btn.disabled = false;
+        }
       },
 
       async handleLogin() {
@@ -618,7 +943,7 @@
       async loginWith(email, password, remember, silentFail) {
         const btn = document.getElementById('btnLoginSubmit');
         btn.disabled = true;
-        btn.textContent = 'Descriptografando seu cofre...';
+        btn.textContent = 'Entrando...';
         this.showAuthMsg('', '');
 
         try {
@@ -628,7 +953,7 @@
           const doc = await res.json();
           if (!doc || !doc.ct_b64) {
             if (!silentFail) {
-              this.showAuthMsg('Nenhuma câmera vinculada a este e-mail Google ainda. Use a aba "Cadastrar Minha Casa" para configurar a câmera da sua residência.', 'err');
+              this.showAuthMsg('E-mail ainda não cadastrado! Toque na aba "➕ Cadastrar Minha Câmera" acima para criar agora mesmo da rua.', 'err');
             }
             return;
           }
@@ -638,7 +963,7 @@
             unlocked = await decryptVaultDoc(email, password, doc);
           } catch (decErr) {
             if (!silentFail) {
-              this.showAuthMsg('Senha da câmera incorreta. Use a senha exclusiva do painel (ex: Cam-...) enviada no seu WhatsApp — não digite a senha da sua conta Gmail.', 'err');
+              this.showAuthMsg('Senha incorreta. Digite a senha criada aqui no painel (não é a senha do seu Gmail).', 'err');
             }
             return;
           }
@@ -652,59 +977,10 @@
 
           this.enterDashboard();
         } catch (err) {
-          if (!silentFail) this.showAuthMsg('Erro ao autenticar: ' + err.message, 'err');
+          if (!silentFail) this.showAuthMsg('Erro: ' + err.message, 'err');
         } finally {
           btn.disabled = false;
           btn.textContent = 'Entrar e Ver Minha Câmera →';
-        }
-      },
-
-      async handleRegister() {
-        const email = document.getElementById('regEmail').value.trim().toLowerCase();
-        const password = document.getElementById('regPassword').value;
-        const camName = document.getElementById('regCamName').value.trim();
-        const driveUrl = document.getElementById('regDriveUrl').value.trim();
-        const tunnelUrl = document.getElementById('regTunnelUrl').value.trim().replace(/\/+$/, '');
-
-        const btn = document.getElementById('btnRegSubmit');
-        btn.disabled = true;
-        this.showAuthMsg('', '');
-
-        try {
-          const vaultKey = await sha256Hex(`achouplaca-cam-v1:${email}`);
-          const checkRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`);
-          const existing = await checkRes.json();
-          if (existing && existing.ct_b64) {
-            this.showAuthMsg('Já existe uma câmera vinculada a este e-mail Google! Faça login na aba "Entrar na Minha Câmera".', 'err');
-            return;
-          }
-
-          const payload = {
-            owner_email: email,
-            camera_name: camName || 'Minha Câmera Residencial',
-            tunnel_url: tunnelUrl,
-            stream_token: '',
-            drive_folder_url: driveUrl || 'https://drive.google.com',
-            recordings: [],
-            heartbeat_epoch: Math.floor(Date.now() / 1000)
-          };
-
-          const encDoc = await encryptVaultDoc(email, password, payload);
-          const putRes = await fetch(`${getFirebaseBase()}/cameras_vault/${vaultKey}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(encDoc)
-          });
-          if (!putRes.ok) throw new Error('Não foi possível salvar seu cofre na nuvem.');
-
-          this.creds = { email, password, vaultKey };
-          this.vault = payload;
-          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email, password }));
-          this.enterDashboard();
-        } catch (err) {
-          this.showAuthMsg('Erro no cadastro: ' + err.message, 'err');
-        } finally {
-          btn.disabled = false;
         }
       },
 
@@ -719,6 +995,7 @@
         document.getElementById('authSection').style.display = 'block';
         document.getElementById('btnLogout').style.display = 'none';
         document.getElementById('btnChangePwd').style.display = 'none';
+        document.getElementById('btnEditCam').style.display = 'none';
         document.getElementById('userEmailBadge').style.display = 'none';
         document.getElementById('loginPassword').value = '';
       },
@@ -728,6 +1005,7 @@
         document.getElementById('dashboardSection').style.display = 'block';
         document.getElementById('btnLogout').style.display = 'inline-flex';
         document.getElementById('btnChangePwd').style.display = 'inline-flex';
+        document.getElementById('btnEditCam').style.display = 'inline-flex';
         const badge = document.getElementById('userEmailBadge');
         badge.textContent = `👤 ${this.creds.email}`;
         badge.style.display = 'inline-block';
@@ -741,10 +1019,14 @@
         this.reconnectLive();
 
         if (this.pollTimer) clearInterval(this.pollTimer);
-        this.pollTimer = setInterval(() => this.pollGatewayAndVault(), 12000);
+        this.pollTimer = setInterval(() => this.pollGatewayAndVault(), 10000);
       },
 
       stopStreams() {
+        if (this.hlsPlayer) {
+          this.hlsPlayer.destroy();
+          this.hlsPlayer = null;
+        }
         const img = document.getElementById('liveImg');
         const vid = document.getElementById('liveVideo');
         img.src = '';
@@ -753,6 +1035,23 @@
         vid.removeAttribute('src');
         vid.load();
         vid.style.display = 'none';
+      },
+
+      async checkPairedHomeStream() {
+        if (!this.vault || !this.vault.pair_channel_id || !this.vault.pair_channel_key_b64) return false;
+        try {
+          const r = await fetch(`${getFirebaseBase()}/cameras_paired_streams/${this.vault.pair_channel_id}.json?t=${Date.now()}`);
+          if (!r.ok) return false;
+          const doc = await r.json();
+          if (!doc || !doc.ct_b64) return false;
+          const paired = await decryptPairedChannelDoc(this.vault.pair_channel_key_b64, doc);
+          if (paired && paired.tunnel_url) {
+            this.vault.tunnel_url = paired.tunnel_url;
+            this.vault.stream_token = paired.stream_token || '';
+            return true;
+          }
+        } catch (e) {}
+        return false;
       },
 
       async refreshVaultSilently() {
@@ -765,27 +1064,106 @@
           const unlocked = await decryptVaultDoc(this.creds.email, this.creds.password, doc);
           const oldTunnel = this.vault ? this.vault.tunnel_url : '';
           this.vault = unlocked;
+          await this.checkPairedHomeStream();
           this.renderRecordings();
-          return unlocked.tunnel_url !== oldTunnel;
+          return this.vault.tunnel_url !== oldTunnel;
         } catch (e) {
           return false;
         }
       },
 
       async reconnectLive() {
+        await this.fetchPublicRelayUrl();
         await this.refreshVaultSilently();
-        const ok = await this.pingGateway();
-        if (ok) {
+        await this.checkPairedHomeStream();
+
+        // Prioridade 1: Gateway/Túnel dedicado (da casa ou pareado por código de 6 dígitos)
+        if (await this.pingGateway()) {
+          this.liveSourceType = 'gateway';
+          document.getElementById('liveControlsRow').style.display = 'flex';
+          document.getElementById('remoteActionsRow').style.display = 'flex';
           this.startActiveLiveMode();
-        } else {
-          this.showOfflineState();
+          return;
         }
+
+        // Prioridade 2: Stream remoto configurado da rua (DDNS / RTSP via Relay ou .m3u8 HLS direto — SEM PC EM CASA!)
+        const remUrl = (this.vault && this.vault.remote_stream_url) ? this.vault.remote_stream_url.trim() : '';
+        if (remUrl) {
+          document.getElementById('liveControlsRow').style.display = 'none';
+          document.getElementById('remoteActionsRow').style.display = 'none';
+          if (/\.m3u8(\?|$)/i.test(remUrl)) {
+            this.startDirectHls(remUrl);
+            return;
+          }
+          if (/^https?:\/\//i.test(remUrl)) {
+            this.startDirectMjpeg(remUrl);
+            return;
+          }
+          if (/^rtsps?:\/\//i.test(remUrl) && this.publicRelayUrl) {
+            this.startRelayedRtsp(remUrl);
+            return;
+          }
+        }
+
+        this.showStreetCloudState();
+      },
+
+      startDirectHls(m3u8Url) {
+        this.stopStreams();
+        document.getElementById('offlineBox').style.display = 'none';
+        const vid = document.getElementById('liveVideo');
+        vid.style.display = 'block';
+        if (window.Hls && Hls.isSupported()) {
+          this.hlsPlayer = new Hls();
+          this.hlsPlayer.loadSource(m3u8Url);
+          this.hlsPlayer.attachMedia(vid);
+          this.hlsPlayer.on(Hls.Events.MANIFEST_PARSED, () => vid.play().catch(() => {}));
+        } else {
+          vid.src = m3u8Url;
+          vid.play().catch(() => {});
+        }
+        this.liveOnline = true;
+        this.liveSourceType = 'direct_hls';
+        this.setBadgeOnline('AO VIVO • Stream Direto 4G');
+      },
+
+      startDirectMjpeg(httpUrl) {
+        this.stopStreams();
+        document.getElementById('offlineBox').style.display = 'none';
+        const img = document.getElementById('liveImg');
+        img.style.display = 'block';
+        img.src = httpUrl;
+        this.liveOnline = true;
+        this.liveSourceType = 'direct_mjpeg';
+        this.setBadgeOnline('AO VIVO • Direto 4G');
+      },
+
+      startRelayedRtsp(rtspUrl) {
+        this.stopStreams();
+        document.getElementById('offlineBox').style.display = 'none';
+        const img = document.getElementById('liveImg');
+        img.style.display = 'block';
+        img.onerror = () => {
+          this.showToast('Não foi possível abrir o DDNS/RTSP externo. Verifique a porta 554 ou edite em ⚙️ Configurar Câmera.');
+          this.showStreetCloudState();
+        };
+        img.src = `${this.publicRelayUrl}/api/public-relay/live.mjpeg?src=${encodeURIComponent(toUrlSafeB64(rtspUrl))}&t=${Date.now()}`;
+        this.liveOnline = true;
+        this.liveSourceType = 'relay_rtsp';
+        this.setBadgeOnline('AO VIVO • DDNS 4G (Sem PC)');
+      },
+
+      setBadgeOnline(text) {
+        const badge = document.getElementById('liveBadge');
+        badge.className = 'live-pill live-on';
+        document.getElementById('liveBadgeText').textContent = text;
+        document.getElementById('lastDetText').textContent = 'Conectado remotamente pela internet';
       },
 
       async pingGateway() {
         if (!this.vault || !this.vault.tunnel_url) return false;
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5500);
+        const t = setTimeout(() => ctrl.abort(), 5000);
         try {
           const url = `${this.vault.tunnel_url}/api/ping?token=${encodeURIComponent(this.vault.stream_token || '')}`;
           const res = await fetch(url, { signal: ctrl.signal });
@@ -801,7 +1179,7 @@
             ? 'GRAVANDO AGORA'
             : 'AO VIVO • Online';
           document.getElementById('lastDetText').textContent =
-            `Último evento: ${data.recorder.last_detection} • ${data.uploader.uploaded_count} vídeos no Drive`;
+            `${data.recorder.last_detection} • ${data.uploader.uploaded_count} vídeos no Drive`;
 
           if (data.recorder.video_quality) {
             document.getElementById('remoteQualitySelect').value = data.recorder.video_quality;
@@ -818,28 +1196,144 @@
       },
 
       async pollGatewayAndVault() {
+        if (this.liveSourceType === 'relay_rtsp' || this.liveSourceType === 'direct_hls' || this.liveSourceType === 'direct_mjpeg') {
+          return;
+        }
+        const hadPaired = await this.checkPairedHomeStream();
         const ok = await this.pingGateway();
+        if (ok && !this.liveOnline) {
+          this.liveSourceType = 'gateway';
+          document.getElementById('liveControlsRow').style.display = 'flex';
+          document.getElementById('remoteActionsRow').style.display = 'flex';
+          this.startActiveLiveMode();
+          this.showToast('🎉 Câmera de casa conectada ao vivo!');
+          return;
+        }
         if (!ok) {
-          const tunnelChanged = await this.refreshVaultSilently();
-          if (tunnelChanged && await this.pingGateway()) {
+          const changed = await this.refreshVaultSilently();
+          if ((changed || hadPaired) && await this.pingGateway()) {
+            this.liveSourceType = 'gateway';
+            document.getElementById('liveControlsRow').style.display = 'flex';
+            document.getElementById('remoteActionsRow').style.display = 'flex';
             this.startActiveLiveMode();
             return;
           }
-          if (this.liveOnline) {
-            this.liveOnline = false;
-            this.showOfflineState();
+          if (this.liveOnline && this.liveSourceType === 'gateway') {
+            this.showStreetCloudState();
           }
         }
       },
 
-      showOfflineState() {
+      showStreetCloudState() {
         this.liveOnline = false;
+        this.liveSourceType = 'none';
         this.stopStreams();
+        document.getElementById('liveControlsRow').style.display = 'none';
+        document.getElementById('remoteActionsRow').style.display = 'none';
         document.getElementById('offlineBox').style.display = 'block';
+
         const badge = document.getElementById('liveBadge');
         badge.className = 'live-pill live-cloud';
-        document.getElementById('liveBadgeText').textContent = 'Modo Nuvem 24h';
-        document.getElementById('lastDetText').textContent = 'Gravações do Google Drive disponíveis ao lado';
+        document.getElementById('liveBadgeText').textContent = 'Modo Nuvem 4G';
+        document.getElementById('lastDetText').textContent = 'Acesso remoto pronto';
+
+        const appId = this.vault ? this.vault.p2p_app : '';
+        const p2pBox = document.getElementById('p2pQuickLaunchBox');
+        if (appId && P2P_APPS[appId]) {
+          p2pBox.style.display = 'block';
+          document.getElementById('btnOpenP2pApp').textContent =
+            `📱 Abrir Vídeo Ao Vivo no 4G (${P2P_APPS[appId].name})`;
+        } else {
+          p2pBox.style.display = 'none';
+        }
+
+        const pairCard = document.getElementById('remotePairCard');
+        if (this.vault && this.vault.pair_code) {
+          const c = String(this.vault.pair_code);
+          document.getElementById('pairCodeDisplay').textContent =
+            c.length === 6 ? `${c.slice(0, 3)} ${c.slice(3)}` : c;
+          pairCard.style.display = 'block';
+        } else {
+          pairCard.style.display = 'none';
+        }
+      },
+
+      launchP2pApp() {
+        const appId = this.vault ? this.vault.p2p_app : '';
+        const info = P2P_APPS[appId];
+        if (!info) return;
+        const ua = (navigator.userAgent || '').toLowerCase();
+        if (ua.includes('android')) {
+          window.location.href = `intent://#Intent;package=${info.androidPkg};S.browser_fallback_url=${encodeURIComponent(info.playUrl)};end`;
+        } else if (/iphone|ipad|ipod/.test(ua)) {
+          window.open(info.iosUrl, '_blank');
+        } else {
+          window.open(info.playUrl, '_blank');
+        }
+      },
+
+      async sharePairCodeWhatsApp() {
+        if (!this.vault || !this.vault.pair_code) return;
+        const code = this.vault.pair_code;
+        const msg =
+          `Oi! Abre esse link no computador aí de casa para liberar a câmera no meu celular:\n` +
+          `https://www.achouplaca.com.br/cameras/?tab=cadastrar\n\n` +
+          `Baixa o Conector no final da página e digita só este código de 6 números (não precisa senha): *${code}*`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'Parear Câmera de Casa', text: msg });
+            return;
+          } catch (e) {}
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      },
+
+      openEditModal() {
+        if (!this.vault) return;
+        document.getElementById('editCamName').value = this.vault.camera_name || '';
+        document.getElementById('editP2pApp').value = this.vault.p2p_app || '';
+        document.getElementById('editRemoteHost').value = this.vault.remote_stream_url || '';
+        document.getElementById('editDriveUrl').value = this.vault.drive_folder_url || '';
+        document.getElementById('editModal').style.display = 'flex';
+      },
+
+      closeEditModal() {
+        document.getElementById('editModal').style.display = 'none';
+      },
+
+      async saveEditedCamera() {
+        if (!this.vault || !this.creds) return;
+        const hostVal = document.getElementById('editRemoteHost').value.trim();
+        let finalStream = '';
+        if (hostVal) {
+          finalStream = /^(rtsp|rtsps|http|https):\/\//i.test(hostVal)
+            ? hostVal
+            : this.buildRtspFromInputs(
+                'intelbras_dahua',
+                hostVal,
+                parseInt(document.getElementById('editCamPort').value || '554', 10),
+                document.getElementById('editCamUser').value,
+                document.getElementById('editCamPass').value
+              );
+        }
+
+        this.vault.camera_name = document.getElementById('editCamName').value.trim() || 'Minha Câmera';
+        this.vault.p2p_app = document.getElementById('editP2pApp').value;
+        this.vault.remote_stream_url = finalStream;
+        this.vault.drive_folder_url = document.getElementById('editDriveUrl').value.trim() || 'https://drive.google.com';
+
+        const encDoc = await encryptVaultDoc(this.creds.email, this.creds.password, this.vault);
+        await fetch(`${getFirebaseBase()}/cameras_vault/${this.creds.vaultKey}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(encDoc)
+        });
+
+        document.getElementById('camTitle').textContent = this.vault.camera_name;
+        document.getElementById('btnDriveFolder').href = this.vault.drive_folder_url;
+        this.closeEditModal();
+        this.showToast('✅ Configurações atualizadas na nuvem!');
+        this.reconnectLive();
       },
 
       setLiveMode(mode) {
@@ -847,23 +1341,24 @@
         document.getElementById('btnModeMjpeg').classList.toggle('btn-active', mode === 'mjpeg');
         document.getElementById('btnModeAudio').classList.toggle('btn-active', mode === 'audio');
         document.getElementById('btnModeHd').classList.toggle('btn-active', mode === 'hd');
-        if (this.liveOnline) this.startActiveLiveMode();
+        if (this.liveOnline && this.liveSourceType === 'gateway') this.startActiveLiveMode();
       },
 
       toggleZones() {
         this.showZones = !this.showZones;
         document.getElementById('btnToggleZones').classList.toggle('btn-active', this.showZones);
-        if (this.liveOnline && this.liveMode === 'mjpeg') this.startActiveLiveMode();
+        if (this.liveOnline && this.liveSourceType === 'gateway' && this.liveMode === 'mjpeg') this.startActiveLiveMode();
       },
 
       startActiveLiveMode() {
         if (!this.vault || !this.vault.tunnel_url) {
-          this.showOfflineState();
+          this.showStreetCloudState();
           return;
         }
         document.getElementById('offlineBox').style.display = 'none';
         const img = document.getElementById('liveImg');
         const vid = document.getElementById('liveVideo');
+        img.onerror = null;
         const base = this.vault.tunnel_url;
         const tok = encodeURIComponent(this.vault.stream_token || '');
 
@@ -879,7 +1374,7 @@
           vid.style.display = 'none';
           img.style.display = 'block';
           img.src = `${base}/api/hd.jpg?token=${tok}&t=${Date.now()}`;
-          this.showToast('Carregando quadro Ultra-HD 2K (2304x2592)... dê zoom com os dedos!');
+          this.showToast('Quadro Ultra-HD 2K carregado! Dê zoom com os dedos.');
         } else {
           vid.pause();
           vid.removeAttribute('src');
@@ -897,18 +1392,13 @@
       },
 
       async triggerRemoteRecord() {
-        if (!this.liveOnline || !this.vault.tunnel_url) {
-          this.showToast('A câmera precisa estar conectada ao vivo para disparo remoto manual.');
-          return;
-        }
+        if (!this.liveOnline || !this.vault.tunnel_url) return;
         try {
           const tok = encodeURIComponent(this.vault.stream_token || '');
           const res = await fetch(`${this.vault.tunnel_url}/api/record-now?token=${tok}`, { method: 'POST' });
           const d = await res.json();
-          if (d.ok) this.showToast('Gravação de 10s (+5s pré-roll) iniciada! Subirá ao Google Drive em instantes.');
-        } catch (e) {
-          this.showToast('Falha ao enviar comando remoto.');
-        }
+          if (d.ok) this.showToast('Gravação de 10s (+5s pré-roll) iniciada rumo ao Google Drive!');
+        } catch (e) {}
       },
 
       async changeRemoteQuality(q) {
@@ -921,7 +1411,7 @@
             body: JSON.stringify({ quality: q })
           });
           const d = await res.json();
-          if (d.ok) this.showToast('Definição de gravação atualizada remotamente!');
+          if (d.ok) this.showToast('Definição de gravação atualizada!');
         } catch (e) {}
       },
 
@@ -934,7 +1424,7 @@
         }
         const cleanPwd = np.trim();
         try {
-          if (this.liveOnline && this.vault.tunnel_url && this.vault.stream_token) {
+          if (this.liveOnline && this.liveSourceType === 'gateway' && this.vault.tunnel_url && this.vault.stream_token) {
             const tok = encodeURIComponent(this.vault.stream_token);
             const r = await fetch(`${this.vault.tunnel_url}/api/change-password?token=${tok}`, {
               method: 'POST',
@@ -942,7 +1432,7 @@
               body: JSON.stringify({ new_password: cleanPwd })
             });
             const d = await r.json();
-            if (!d.ok) throw new Error(d.error || 'Falha ao atualizar no servidor');
+            if (!d.ok) throw new Error(d.error || 'Falha');
           } else {
             const encDoc = await encryptVaultDoc(this.creds.email, cleanPwd, this.vault);
             await fetch(`${getFirebaseBase()}/cameras_vault/${this.creds.vaultKey}.json`, {
@@ -953,9 +1443,9 @@
           }
           this.creds.password = cleanPwd;
           localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email: this.creds.email, password: cleanPwd }));
-          this.showToast('Senha atualizada e criptografada com sucesso!');
+          this.showToast('Senha atualizada com sucesso!');
         } catch (err) {
-          alert('Não foi possível alterar a senha: ' + err.message);
+          alert('Erro ao alterar senha: ' + err.message);
         }
       },
 
@@ -979,7 +1469,6 @@
       },
 
       formatBrDate(isoLike) {
-        // "2026-12-26 20:08:19" -> "26/12/2026 às 20:08:19"
         const m = String(isoLike || '').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/);
         if (!m) return isoLike || '';
         return `${m[3]}/${m[2]}/${m[1]} às ${m[4]}`;
@@ -996,7 +1485,7 @@
         });
 
         if (filtered.length === 0) {
-          listEl.innerHTML = `<div style="color:var(--muted);font-size:0.85rem;padding:18px 4px;">Nenhuma gravação encontrada neste filtro.</div>`;
+          listEl.innerHTML = `<div style="color:var(--muted);font-size:0.84rem;padding:18px 4px;line-height:1.5;">Nenhuma gravação listada ainda. Você pode vincular sua pasta do Google Drive em <b>⚙️ Configurar Câmera</b>.</div>`;
           return;
         }
 
