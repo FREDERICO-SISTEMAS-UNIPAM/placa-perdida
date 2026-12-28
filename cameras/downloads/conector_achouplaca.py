@@ -113,15 +113,16 @@ async def _scan_lan_cameras_async() -> list[dict[str, Any]]:
     if not my_ip or my_ip.count(".") != 3:
         return []
     prefix = ".".join(my_ip.split(".")[:3]) + "."
-    cam_ports = [554, 8554, 34567, 8899, 37777, 8000, 2020, 5000, 8800]
-    sem = asyncio.Semaphore(180)
+    stage1_ports = [554, 8554, 34567, 37777, 5000, 8800, 2020]
+    stage2_ports = [8899, 8000, 80]
+    sem = asyncio.Semaphore(64)
 
-    async def probe(ip: str, port: int) -> tuple[str, int] | None:
+    async def probe(ip: str, port: int, timeout_s: float = 0.9) -> tuple[str, int] | None:
         if ip == my_ip:
             return None
         async with sem:
             try:
-                _, w = await asyncio.wait_for(asyncio.open_connection(ip, port), timeout=0.45)
+                _, w = await asyncio.wait_for(asyncio.open_connection(ip, port), timeout=timeout_s)
                 w.close()
                 try:
                     await w.wait_closed()
@@ -131,13 +132,19 @@ async def _scan_lan_cameras_async() -> list[dict[str, Any]]:
             except Exception:
                 return None
 
-    tasks = [probe(f"{prefix}{i}", p) for i in range(2, 255) for p in cam_ports]
-    results = await asyncio.gather(*tasks)
+    s1_tasks = [probe(f"{prefix}{i}", p, 0.9) for i in range(2, 255) for p in stage1_ports]
+    s1_results = await asyncio.gather(*s1_tasks)
 
     by_ip: dict[str, set[int]] = {}
-    for item in results:
+    for item in s1_results:
         if item:
             by_ip.setdefault(item[0], set()).add(item[1])
+
+    if by_ip:
+        s2_tasks = [probe(ip, p, 1.0) for ip in by_ip for p in stage2_ports]
+        for item in await asyncio.gather(*s2_tasks):
+            if item:
+                by_ip[item[0]].add(item[1])
 
     discovered: list[dict[str, Any]] = []
     for ip, ports in sorted(by_ip.items()):
