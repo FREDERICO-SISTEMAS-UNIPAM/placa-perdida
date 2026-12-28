@@ -6,6 +6,13 @@
   <title>Minha Câmera Residencial | Achou Placa</title>
   <meta name="description" content="Área privada multi-usuário para acesso seguro à câmera residencial e gravações em nuvem no Google Drive." />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#070d19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Minha Câmera" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -204,6 +211,7 @@
       </a>
       <div class="top-actions">
         <span id="userEmailBadge" style="font-size:0.82rem;color:var(--muted);display:none;"></span>
+        <button id="btnInstallPwa" class="btn btn-primary" style="display:none;" onclick="portal.installPwa()">📲 Instalar App</button>
         <button id="btnChangePwd" class="btn" style="display:none;" onclick="portal.changePasswordPrompt()">🔑 Trocar Senha</button>
         <a href="../" class="btn">← Voltar ao Site</a>
         <button id="btnLogout" class="btn btn-danger" style="display:none;" onclick="portal.logout()">Sair</button>
@@ -261,7 +269,17 @@
               <li>Digite seu <b>E-mail Google</b> e crie sua senha no assistente — depois é só entrar aqui pelo celular de qualquer lugar!</li>
             </ol>
 
-            <!-- Botão Principal (ajustado automaticamente conforme Windows ou Linux do visitante!) -->
+            <!-- Aviso inteligente quando aberto no celular Android / iPhone -->
+            <div id="mobileSetupNotice" style="display:none;background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.4);border-radius:10px;padding:12px;margin-bottom:10px;font-size:0.82rem;line-height:1.5;color:#dbeafe;">
+              📱 <b>Você está no celular (Android / iPhone)!</b><br/>
+              • Para <b>assistir à sua câmera</b> de qualquer lugar no celular, basta usar a aba <b>"Entrar na Minha Câmera"</b>.<br/>
+              • Já o <b>Conector Inicial</b> precisa ser instalado em um aparelho que <b>fique no Wi-Fi da sua casa</b> (PC Windows/Linux ou Mini-Box), pois quando você sai de casa com o celular no bolso, ele sai do Wi-Fi da câmera!
+              <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px;padding:11px;" onclick="portal.shareInstallerToPc()">
+                📤 Enviar Link do Instalador para o PC da Casa
+              </button>
+            </div>
+
+            <!-- Botão Principal (ajustado automaticamente conforme Windows, Linux ou Celular do visitante!) -->
             <div id="installerButtonsBox">
               <a id="btnDownloadWin" href="downloads/Conector-AchouPlaca-Windows.exe" download class="btn btn-primary" style="width:100%;padding:13px;font-size:0.93rem;margin-bottom:8px;">
                 🪟 Baixar Instalador Automático — Windows 10 / 11 (.exe)
@@ -484,10 +502,29 @@
       activeFilter: 'all',
       pollTimer: null,
 
+      deferredPwaPrompt: null,
+
       init() {
-        // Detecta automaticamente se o visitante está no Linux para destacar o instalador .deb no topo!
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          this.deferredPwaPrompt = e;
+          const b = document.getElementById('btnInstallPwa');
+          if (b) b.style.display = 'inline-flex';
+        });
+
+        // Detecta automaticamente Celular (Android/iOS), Linux ou Windows!
         const ua = (navigator.userAgent || '').toLowerCase();
-        if (ua.includes('linux') && !ua.includes('android')) {
+        const isMobile = /android|iphone|ipad|ipod/.test(ua);
+        if (isMobile) {
+          const mobNotice = document.getElementById('mobileSetupNotice');
+          const winBtn = document.getElementById('btnDownloadWin');
+          if (mobNotice) mobNotice.style.display = 'block';
+          if (winBtn) {
+            winBtn.className = 'btn';
+            winBtn.style.cssText = 'width:100%;padding:10px;font-size:0.82rem;margin-bottom:8px;';
+            winBtn.textContent = '🪟 Baixar p/ PC Windows (.exe)';
+          }
+        } else if (ua.includes('linux')) {
           const box = document.getElementById('installerButtonsBox');
           const winBtn = document.getElementById('btnDownloadWin');
           const debBtn = document.getElementById('btnDownloadDeb');
@@ -519,6 +556,27 @@
             }
           }
         } catch (e) {}
+      },
+
+      async installPwa() {
+        if (!this.deferredPwaPrompt) return;
+        this.deferredPwaPrompt.prompt();
+        await this.deferredPwaPrompt.userChoice;
+        this.deferredPwaPrompt = null;
+        document.getElementById('btnInstallPwa').style.display = 'none';
+      },
+
+      async shareInstallerToPc() {
+        const shareUrl = 'https://www.achouplaca.com.br/cameras/';
+        const shareText = 'Abra este link no computador de casa (aba "Cadastrar Minha Casa") para conectar a câmera do Wi-Fi: ' + shareUrl;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'Conector Achou Placa Câmeras', text: shareText, url: shareUrl });
+            return;
+          } catch (e) {}
+        }
+        await navigator.clipboard.writeText(shareUrl);
+        this.showAuthMsg('Link copiado! Envie para o seu WhatsApp Web ou e-mail para abrir no computador de casa.', 'ok');
       },
 
       switchAuthTab(tab) {

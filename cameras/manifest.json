@@ -1,0 +1,19 @@
+{
+  "name": "Achou Placa • Minha Câmera",
+  "short_name": "Minha Câmera",
+  "description": "Acesso seguro à câmera residencial ao vivo e gravações na nuvem",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d19",
+  "theme_color": "#070d19",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
