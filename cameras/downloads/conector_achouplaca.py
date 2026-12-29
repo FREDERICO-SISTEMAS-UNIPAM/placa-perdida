@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from datetime import datetime, timezone
+from fractions import Fraction
 import hashlib
 import hmac
 from http import HTTPStatus
@@ -376,7 +377,8 @@ class ClientCameraEngine:
             try:
                 in_c = av.open(
                     sd_url,
-                    options={"rtsp_transport": "tcp", "stimeout": "7000000", "rw_timeout": "7000000"},
+                    options={"rtsp_transport": "tcp", "timeout": "5000000"},
+                    timeout=(7.0, 5.5),
                 )
                 in_v = in_c.streams.video[0]
                 self.camera_connected = True
@@ -678,7 +680,11 @@ class ClientCameraEngine:
                     sd_url = engine.cfg.get("sd_rtsp_url", "")
                     in_c = out_c = None
                     try:
-                        in_c = av.open(sd_url, options={"rtsp_transport": "tcp", "stimeout": "5000000"})
+                        in_c = av.open(
+                            sd_url,
+                            options={"rtsp_transport": "tcp", "timeout": "5000000"},
+                            timeout=(6.0, 5.0),
+                        )
                         in_v = in_c.streams.video[0]
                         in_a = in_c.streams.audio[0] if in_c.streams.audio else None
                         self.send_response(200)
@@ -696,13 +702,16 @@ class ClientCameraEngine:
                         ov.codec_context.width = 640
                         ov.codec_context.height = 480
                         ov.codec_context.pix_fmt = "yuv420p"
+                        ov.codec_context.time_base = Fraction(1, 12)
                         ov.codec_context.options = {"preset": "ultrafast", "tune": "zerolatency", "crf": "27", "g": "12"}
                         oa = resamp = None
                         if in_a:
                             oa = out_c.add_stream("aac", rate=16000)
                             oa.codec_context.layout = "mono"
+                            oa.codec_context.time_base = Fraction(1, 16000)
                             resamp = av.AudioResampler(format="fltp", layout="mono", rate=16000)
                         idx = 0
+                        a_samples = 0
                         for pkt in in_c.demux([in_v] + ([in_a] if in_a else [])):
                             if pkt.dts is None:
                                 continue
@@ -717,6 +726,8 @@ class ClientCameraEngine:
                                 for af in pkt.decode():
                                     af.pts = None
                                     for rf in resamp.resample(af):
+                                        rf.pts = a_samples
+                                        a_samples += rf.samples
                                         for ap in oa.encode(rf):
                                             out_c.mux(ap)
                     except Exception:

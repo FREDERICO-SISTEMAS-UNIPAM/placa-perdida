@@ -696,6 +696,8 @@
       showZones: false,
       activeFilter: 'all',
       pollTimer: null,
+      framePumpGen: 0,
+      lastBlobUrl: null,
       hlsPlayer: null,
       deferredPwaPrompt: null,
 
@@ -1023,6 +1025,11 @@
       },
 
       stopStreams() {
+        this.framePumpGen++;
+        if (this.lastBlobUrl) {
+          URL.revokeObjectURL(this.lastBlobUrl);
+          this.lastBlobUrl = null;
+        }
         if (this.hlsPlayer) {
           this.hlsPlayer.destroy();
           this.hlsPlayer = null;
@@ -1355,6 +1362,8 @@
           this.showStreetCloudState();
           return;
         }
+        this.framePumpGen++;
+        const myGen = this.framePumpGen;
         document.getElementById('offlineBox').style.display = 'none';
         const img = document.getElementById('liveImg');
         const vid = document.getElementById('liveVideo');
@@ -1376,12 +1385,44 @@
           img.src = `${base}/api/hd.jpg?token=${tok}&t=${Date.now()}`;
           this.showToast('Quadro Ultra-HD 2K carregado! Dê zoom com os dedos.');
         } else {
+          // Pump HTTP/2 double-buffered sem travamento nem piscadas sobre Cloudflare Tunnel!
           vid.pause();
           vid.removeAttribute('src');
           vid.style.display = 'none';
           img.style.display = 'block';
-          const z = this.showZones ? '1' : '0';
-          img.src = `${base}/api/live.mjpeg?zones=${z}&token=${tok}&t=${Date.now()}`;
+
+          const pumpNextFrame = async () => {
+            if (this.framePumpGen !== myGen || !this.liveOnline || this.liveMode !== 'mjpeg') return;
+            const z = this.showZones ? '1' : '0';
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 4500);
+            const t0 = performance.now();
+            try {
+              const r = await fetch(`${base}/api/snapshot.jpg?zones=${z}&token=${tok}&t=${Date.now()}`, {
+                signal: ctrl.signal,
+                cache: 'no-store'
+              });
+              clearTimeout(timer);
+              if (r.ok && r.status === 200) {
+                const blob = await r.blob();
+                if (this.framePumpGen === myGen && blob.size > 500) {
+                  const nextUrl = URL.createObjectURL(blob);
+                  const prevUrl = this.lastBlobUrl;
+                  this.lastBlobUrl = nextUrl;
+                  img.src = nextUrl;
+                  if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 250);
+                }
+              }
+            } catch (e) {
+              clearTimeout(timer);
+            }
+            if (this.framePumpGen === myGen && this.liveOnline && this.liveMode === 'mjpeg') {
+              const elapsed = performance.now() - t0;
+              const delay = Math.max(40, 145 - elapsed);
+              setTimeout(pumpNextFrame, delay);
+            }
+          };
+          pumpNextFrame();
         }
       },
 
