@@ -329,6 +329,7 @@ class ClientCameraEngine:
         self.live_viewers = 0
         self.current_tunnel_url = ""
         self.last_vault_sync = ""
+        self._ptz_stop_timer: threading.Timer | None = None
 
         self._stop_stream = threading.Event()
         self._stream_thread: threading.Thread | None = None
@@ -426,6 +427,66 @@ class ClientCameraEngine:
             return out or self.last_raw_jpeg
         except Exception:
             return self.last_raw_jpeg
+
+    def control_ptz(self, body: dict[str, Any]) -> tuple[bool, str]:
+        ip = str(self.cfg.get("cam_ip", "")).strip()
+        if not ip:
+            return False, "IP local da câmera não configurado para PTZ."
+        action = str(body.get("action", "move")).lower().strip()
+        vecs = {
+            "left": (-0.6, 0.0), "right": (0.6, 0.0),
+            "up": (0.0, 0.6), "down": (0.0, -0.6),
+            "upleft": (-0.5, 0.5), "upright": (0.5, 0.5),
+            "downleft": (-0.5, -0.5), "downright": (0.5, -0.5),
+        }
+        if self._ptz_stop_timer:
+            self._ptz_stop_timer.cancel()
+            self._ptz_stop_timer = None
+
+        def send_onvif(inner_xml: str) -> bool:
+            env = (
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+                'xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" '
+                'xmlns:tt="http://www.onvif.org/ver10/schema">'
+                f"<s:Body>{inner_xml}</s:Body></s:Envelope>"
+            ).encode("utf-8")
+            for p in (8899, 2020, 80, 5000):
+                try:
+                    req = urllib.request.Request(
+                        f"http://{ip}:{p}/onvif/ptz_service",
+                        data=env,
+                        headers={"Content-Type": "application/soap+xml; charset=utf-8"},
+                    )
+                    urllib.request.urlopen(req, timeout=2.2).close()
+                    return True
+                except Exception:
+                    continue
+            return False
+
+        if action == "stop":
+            ok = send_onvif("<tptz:Stop><tptz:ProfileToken>000</tptz:ProfileToken><tptz:PanTilt>true</tptz:PanTilt><tptz:Zoom>true</tptz:Zoom></tptz:Stop>")
+            return ok, "stopped"
+        if action == "goto_preset":
+            pr = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("preset", "1"))) or "1"
+            ok = send_onvif(f"<tptz:GotoPreset><tptz:ProfileToken>000</tptz:ProfileToken><tptz:PresetToken>{pr}</tptz:PresetToken></tptz:GotoPreset>")
+            return ok, f"Posição {pr}"
+        if action == "set_preset":
+            pr = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("preset", "1"))) or "1"
+            ok = send_onvif(f"<tptz:SetPreset><tptz:ProfileToken>000</tptz:ProfileToken><tptz:PresetName>Pos_{pr}</tptz:PresetName><tptz:PresetToken>{pr}</tptz:PresetToken></tptz:SetPreset>")
+            return ok, f"Posição {pr} salva!"
+        vec = vecs.get(str(body.get("direction", "")).lower())
+        if not vec:
+            return False, "Direção inválida"
+        vx = -vec[0] if body.get("invert_x") else vec[0]
+        vy = -vec[1] if body.get("invert_y") else vec[1]
+        dur = max(0.15, min(1.3, float(body.get("duration", 0.45) or 0.45)))
+        ok = send_onvif(f'<tptz:ContinuousMove><tptz:ProfileToken>000</tptz:ProfileToken><tptz:Velocity><tt:PanTilt x="{vx:.2f}" y="{vy:.2f}"/></tptz:Velocity></tptz:ContinuousMove>')
+        if ok:
+            self._ptz_stop_timer = threading.Timer(dur, lambda: self.control_ptz({"action": "stop"}))
+            self._ptz_stop_timer.daemon = True
+            self._ptz_stop_timer.start()
+        return ok, "moving" if ok else "Câmera não respondeu ao comando ONVIF PTZ."
 
     def verify_can_write_vault(self, email: str, password: str) -> tuple[bool, str]:
         """Impede sobrescrever a conta de outro usuário caso já exista com outra senha."""
@@ -759,6 +820,9 @@ class ClientCameraEngine:
                     engine.save_cfg(engine.cfg)
                     engine.publish_vault()
                     self._json({"ok": True})
+                elif parsed.path == "/api/ptz":
+                    ok, msg = engine.control_ptz(body)
+                    self._json({"ok": ok, "message": msg}, 200 if ok else 400)
                 else:
                     self._json({"ok": True, "message": "Comando recebido!"})
 

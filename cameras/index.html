@@ -178,6 +178,33 @@
     .controls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .controls-row .btn { flex: 1 1 auto; padding: 9px 11px; font-size: 0.81rem; }
 
+    /* Controle PTZ (Girar Câmera Móvel) */
+    .ptz-panel {
+      margin-top: 12px; background: #09101f; border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px;
+      display: none; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .ptz-dpad {
+      display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 46px);
+      gap: 6px; user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    .ptz-btn {
+      background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text);
+      border-radius: 11px; font-size: 1.15rem; cursor: pointer;
+      display: grid; place-items: center;
+      user-select: none; -webkit-user-select: none; touch-action: none;
+      transition: background 0.1s, transform 0.08s;
+    }
+    .ptz-btn:active, .ptz-btn.pressing {
+      background: var(--primary); color: #042f2e; border-color: transparent;
+      transform: scale(0.94);
+    }
+    .ptz-center { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); font-size: 0.9rem; }
+    .ptz-side { flex: 1 1 210px; display: flex; flex-direction: column; gap: 9px; }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .preset-row .btn { flex: 1; padding: 8px 9px; font-size: 0.78rem; }
+
     .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
     .chip {
       background: #09101f; border: 1px solid var(--border); color: var(--muted);
@@ -456,8 +483,52 @@
             <button id="btnModeMjpeg" class="btn btn-active" onclick="portal.setLiveMode('mjpeg')">📡 Ao Vivo Fluido</button>
             <button id="btnModeAudio" class="btn" onclick="portal.setLiveMode('audio')">🔊 Vídeo + Áudio</button>
             <button id="btnModeHd" class="btn" onclick="portal.setLiveMode('hd')">🔍 Foto 2K Ultra-HD</button>
+            <button id="btnTogglePtz" class="btn btn-active" onclick="portal.togglePtzPanel()">🕹️ Girar (PTZ)</button>
             <button id="btnToggleZones" class="btn" onclick="portal.toggleZones()">🛡️ Zonas IA</button>
             <button class="btn" onclick="portal.goFullscreen()">⛶ Tela Cheia</button>
+          </div>
+
+          <!-- Joystick PTZ (Girar Lente Móvel Inferior da Câmera!) -->
+          <div class="ptz-panel" id="ptzPanel">
+            <div class="ptz-dpad" id="ptzDpad">
+              <button type="button" class="ptz-btn" data-dir="upleft" title="Diagonal Superior Esquerda">↖</button>
+              <button type="button" class="ptz-btn" data-dir="up" title="Subir Lente (↑)">⬆️</button>
+              <button type="button" class="ptz-btn" data-dir="upright" title="Diagonal Superior Direita">↗</button>
+              <button type="button" class="ptz-btn" data-dir="left" title="Girar p/ Esquerda (←)">⬅️</button>
+              <button type="button" class="ptz-btn ptz-center" onclick="portal.ptzStop()" title="Parar Motor">⏹️</button>
+              <button type="button" class="ptz-btn" data-dir="right" title="Girar p/ Direita (→)">➡️</button>
+              <button type="button" class="ptz-btn" data-dir="downleft" title="Diagonal Inferior Esquerda">↙</button>
+              <button type="button" class="ptz-btn" data-dir="down" title="Descer Lente (↓)">⬇️</button>
+              <button type="button" class="ptz-btn" data-dir="downright" title="Diagonal Inferior Direita">↘</button>
+            </div>
+
+            <div class="ptz-side">
+              <div>
+                <div style="font-size:0.82rem;font-weight:700;color:#6ee7b7;">🕹️ Controle da Lente Móvel (PTZ)</div>
+                <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                  Toque para passo curto ou <b>segure</b> para girar contínuo (no PC também funciona nas setas do teclado).
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:0.75rem;color:var(--muted);font-weight:600;margin-bottom:5px;">Posições Rápidas na Memória da Câmera:</div>
+                <div class="preset-row">
+                  <button type="button" class="btn" onclick="portal.ptzPreset('goto_preset', '1')">📌 Posição 1</button>
+                  <button type="button" class="btn" onclick="portal.ptzPreset('goto_preset', '2')">📌 Posição 2</button>
+                  <button type="button" class="btn" onclick="portal.ptzPreset('goto_preset', '3')">📌 Posição 3</button>
+                  <button type="button" class="btn btn-blue" onclick="portal.savePresetPrompt()" title="Salvar ângulo atual">💾 Salvar</button>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.76rem;color:var(--muted);">
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input id="ptzInvX" type="checkbox" onchange="portal.savePtzInvert()" /> Inverter Esq/Dir
+                </label>
+                <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input id="ptzInvY" type="checkbox" onchange="portal.savePtzInvert()" /> Inverter Cima/Baixo
+                </label>
+              </div>
+            </div>
           </div>
 
           <!-- Comandos remotos do gateway -->
@@ -699,9 +770,20 @@
       framePumpGen: 0,
       lastBlobUrl: null,
       hlsPlayer: null,
+      ptzVisible: true,
+      ptzHoldTimer: null,
+      ptzHoldingDir: null,
+      ptzHoldStartedAt: 0,
       deferredPwaPrompt: null,
 
       init() {
+        this.bindPtzEvents();
+        try {
+          const inv = JSON.parse(localStorage.getItem('achouplaca_ptz_inv') || '{}');
+          document.getElementById('ptzInvX').checked = !!inv.x;
+          document.getElementById('ptzInvY').checked = !!inv.y;
+        } catch (e) {}
+
         window.addEventListener('beforeinstallprompt', (e) => {
           e.preventDefault();
           this.deferredPwaPrompt = e;
@@ -1089,6 +1171,7 @@
           this.liveSourceType = 'gateway';
           document.getElementById('liveControlsRow').style.display = 'flex';
           document.getElementById('remoteActionsRow').style.display = 'flex';
+          document.getElementById('ptzPanel').style.display = this.ptzVisible ? 'flex' : 'none';
           this.startActiveLiveMode();
           return;
         }
@@ -1237,6 +1320,7 @@
         this.stopStreams();
         document.getElementById('liveControlsRow').style.display = 'none';
         document.getElementById('remoteActionsRow').style.display = 'none';
+        document.getElementById('ptzPanel').style.display = 'none';
         document.getElementById('offlineBox').style.display = 'block';
 
         const badge = document.getElementById('liveBadge');
@@ -1357,6 +1441,122 @@
         if (this.liveOnline && this.liveSourceType === 'gateway' && this.liveMode === 'mjpeg') this.startActiveLiveMode();
       },
 
+      togglePtzPanel() {
+        this.ptzVisible = !this.ptzVisible;
+        document.getElementById('btnTogglePtz').classList.toggle('btn-active', this.ptzVisible);
+        document.getElementById('ptzPanel').style.display = (this.liveOnline && this.ptzVisible) ? 'flex' : 'none';
+      },
+
+      savePtzInvert() {
+        const x = document.getElementById('ptzInvX').checked;
+        const y = document.getElementById('ptzInvY').checked;
+        try { localStorage.setItem('achouplaca_ptz_inv', JSON.stringify({ x, y })); } catch (e) {}
+      },
+
+      async sendPtzApi(payload) {
+        if (!this.liveOnline || !this.vault || !this.vault.tunnel_url) return null;
+        const tok = encodeURIComponent(this.vault.stream_token || '');
+        try {
+          const r = await fetch(`${this.vault.tunnel_url}/api/ptz?token=${tok}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...payload,
+              invert_x: document.getElementById('ptzInvX').checked,
+              invert_y: document.getElementById('ptzInvY').checked
+            })
+          });
+          return await r.json();
+        } catch (e) {
+          return null;
+        }
+      },
+
+      ptzStartHold(dir, btnEl) {
+        if (!this.liveOnline) return;
+        this.ptzStopHold(false);
+        this.ptzHoldingDir = dir;
+        this.ptzHoldStartedAt = performance.now();
+        if (btnEl) btnEl.classList.add('pressing');
+        this.sendPtzApi({ action: 'move', direction: dir, duration: 0.9 });
+        this.ptzHoldTimer = setInterval(() => {
+          if (this.ptzHoldingDir === dir) {
+            this.sendPtzApi({ action: 'move', direction: dir, duration: 0.9 });
+          }
+        }, 550);
+      },
+
+      ptzStopHold(sendStop = true) {
+        if (this.ptzHoldTimer) {
+          clearInterval(this.ptzHoldTimer);
+          this.ptzHoldTimer = null;
+        }
+        document.querySelectorAll('.ptz-btn.pressing').forEach(b => b.classList.remove('pressing'));
+        const heldMs = performance.now() - this.ptzHoldStartedAt;
+        const wasHolding = !!this.ptzHoldingDir;
+        this.ptzHoldingDir = null;
+        // Se segurou por mais de 280ms, envia Stop imediato ao soltar; se foi só um toque rápido, deixa completar o passo suave!
+        if (sendStop && wasHolding && heldMs > 280) {
+          this.sendPtzApi({ action: 'stop' });
+        }
+      },
+
+      ptzStop() {
+        this.ptzStopHold(false);
+        this.sendPtzApi({ action: 'stop' });
+      },
+
+      async ptzPreset(action, presetNum) {
+        const d = await this.sendPtzApi({ action, preset: presetNum });
+        if (d && d.ok) this.showToast(d.message || 'Comando enviado à câmera!');
+      },
+
+      async savePresetPrompt() {
+        const p = prompt('Em qual número deseja salvar a posição atual da câmera? Digite 1, 2 ou 3:', '1');
+        if (!p || !['1', '2', '3'].includes(p.trim())) return;
+        await this.ptzPreset('set_preset', p.trim());
+      },
+
+      bindPtzEvents() {
+        const btns = document.querySelectorAll('.ptz-btn[data-dir]');
+        btns.forEach(btn => {
+          const dir = btn.getAttribute('data-dir');
+          btn.addEventListener('contextmenu', e => e.preventDefault());
+          btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+            this.ptzStartHold(dir, btn);
+          });
+          const endFn = e => {
+            e.preventDefault();
+            this.ptzStopHold(true);
+          };
+          btn.addEventListener('pointerup', endFn);
+          btn.addEventListener('pointercancel', endFn);
+        });
+
+        const keyMap = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        window.addEventListener('keydown', e => {
+          if (!this.liveOnline || this.liveSourceType !== 'gateway') return;
+          const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          const dir = keyMap[e.key];
+          if (dir) {
+            e.preventDefault();
+            if (!e.repeat) {
+              const btn = document.querySelector(`.ptz-btn[data-dir="${dir}"]`);
+              this.ptzStartHold(dir, btn);
+            }
+          }
+        });
+        window.addEventListener('keyup', e => {
+          if (keyMap[e.key]) {
+            e.preventDefault();
+            this.ptzStopHold(true);
+          }
+        });
+      },
+
       startActiveLiveMode() {
         if (!this.vault || !this.vault.tunnel_url) {
           this.showStreetCloudState();
@@ -1365,6 +1565,7 @@
         this.framePumpGen++;
         const myGen = this.framePumpGen;
         document.getElementById('offlineBox').style.display = 'none';
+        document.getElementById('ptzPanel').style.display = this.ptzVisible ? 'flex' : 'none';
         const img = document.getElementById('liveImg');
         const vid = document.getElementById('liveVideo');
         img.onerror = null;
