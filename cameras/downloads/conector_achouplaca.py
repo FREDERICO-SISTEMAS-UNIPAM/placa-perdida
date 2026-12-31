@@ -630,8 +630,26 @@ class ClientCameraEngine:
                 time.sleep(4)
 
         def _heartbeat() -> None:
+            fails = 0
             while True:
-                time.sleep(60)
+                time.sleep(50)
+                if self.current_tunnel_url:
+                    try:
+                        with urllib.request.urlopen(f"{self.current_tunnel_url}/health", timeout=7) as r:
+                            if r.status == 200:
+                                fails = 0
+                            else:
+                                fails += 1
+                    except Exception:
+                        fails += 1
+                    if fails >= 2 and self._cloudflared_proc and self._cloudflared_proc.poll() is None:
+                        fails = 0
+                        self.current_tunnel_url = ""
+                        try:
+                            self._cloudflared_proc.terminate()
+                        except Exception:
+                            pass
+                        continue
                 if self.is_configured() and self.current_tunnel_url:
                     self.publish_vault()
 
@@ -677,6 +695,9 @@ class ClientCameraEngine:
 
             def do_GET(self) -> None:
                 parsed = urlparse(self.path)
+                if parsed.path == "/health":
+                    self._json({"ok": True})
+                    return
                 qs = parse_qs(parsed.query)
                 if not self._auth_ok(qs):
                     self._json({"ok": False, "error": "unauthorized"}, 401)
